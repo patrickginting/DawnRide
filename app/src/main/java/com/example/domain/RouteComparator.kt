@@ -1,0 +1,66 @@
+package com.example.domain
+
+import com.example.data.local.entity.TrackPointEntity
+import kotlin.math.abs
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+data class GeoCoordinate(
+    val latitude: Double,
+    val longitude: Double,
+)
+
+/**
+ * Spatial route comparison for Unexplored Route Mapping (FR-02).
+ * Tolerance is held at a 25m working default until Blueprint Q4 is answered by the owner.
+ */
+object RouteComparator {
+    const val DEFAULT_SAME_ROAD_TOLERANCE_METERS = 25.0
+    private const val EARTH_RADIUS_METERS = 6_371_000.0
+    // Roughly ~55m in latitude degrees for fast bounding-box prefiltering
+    private const val DEGREE_PREFILTER_MARGIN = 0.0005
+
+    fun isUnexploredCoordinate(
+        candidate: GeoCoordinate,
+        historicalPoints: List<TrackPointEntity>,
+        toleranceMeters: Double = DEFAULT_SAME_ROAD_TOLERANCE_METERS,
+    ): Boolean {
+        if (historicalPoints.isEmpty()) return true
+
+        for (point in historicalPoints) {
+            if (abs(point.latitude - candidate.latitude) > DEGREE_PREFILTER_MARGIN) continue
+            if (abs(point.longitude - candidate.longitude) > DEGREE_PREFILTER_MARGIN) continue
+
+            val distance = haversineMeters(
+                lat1 = candidate.latitude,
+                lon1 = candidate.longitude,
+                lat2 = point.latitude,
+                lon2 = point.longitude,
+            )
+            if (distance <= toleranceMeters) {
+                return false
+            }
+        }
+        return true
+    }
+
+    fun haversineMeters(
+        lat1: Double,
+        lon1: Double,
+        lat2: Double,
+        lon2: Double,
+    ): Double {
+        val dLat = Math.toRadians(lat2 - lat1)
+        val dLon = Math.toRadians(lon2 - lon1)
+        val rLat1 = Math.toRadians(lat1)
+        val rLat2 = Math.toRadians(lat2)
+
+        val a = sin(dLat / 2.0).pow(2) +
+            cos(rLat1) * cos(rLat2) * sin(dLon / 2.0).pow(2)
+        val c = 2.0 * asin(sqrt(a.coerceIn(0.0, 1.0)))
+        return EARTH_RADIUS_METERS * c
+    }
+}

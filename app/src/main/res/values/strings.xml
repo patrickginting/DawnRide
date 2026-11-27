@@ -1,0 +1,163 @@
+<resources>
+    <string name="app_name">DawnRide</string>
+
+    <!-- Navigation destinations (Section 6.0) -->
+    <string name="nav_map">Map</string>
+    <string name="nav_rides">Rides</string>
+    <string name="nav_garage">Garage</string>
+    <string name="nav_open_maps">Open Maps</string>
+    <string name="nav_plan">Plan</string>
+
+    <!-- Screen titles -->
+    <string name="screen_title_map">Live Map</string>
+    <string name="screen_title_rides">Rides</string>
+    <string name="screen_title_garage">Garage</string>
+    <string name="screen_title_open_maps">Open Maps</string>
+    <string name="screen_title_open_map_wizard">Open a Map</string>
+    <string name="screen_title_purchased_map">Purchased Map</string>
+    <string name="screen_title_offline_maps">Offline Maps</string>
+    <string name="screen_title_plan">Plan</string>
+
+    <!-- Common labels and Blueprint Section 7.11 copy -->
+    <string name="action_back">Navigate back</string>
+    <string name="action_start_tracking">Start tracking</string>
+    <string name="action_stop_and_save_ride">Stop and save ride</string>
+    <string name="action_offline_maps">Offline maps</string>
+    <string name="action_add_vehicle">Add vehicle</string>
+    <string name="action_buy_map">Buy map</string>
+    <string name="action_open_a_map">Open a map</string>
+    <string name="action_publish_open_map">Publish open map</string>
+    <string name="action_download_offline_map">Download offline map</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_upgrade_to_pro">Upgrade to Pro</string>
+
+    <!-- Empty states (Section 10.2) -->
+    <string name="empty_map_rides">No rides yet on this device</string>
+    <string name="empty_rides">No rides yet</string>
+    <string name="empty_garage">No vehicle yet</string>
+    <string name="empty_open_maps">No open maps available</string>
+    <string name="empty_offline_maps">No offline map downloaded</string>
+
+    <!-- Placeholders / Status -->
+    <string name="step_foundation_ready">Shell ready for route engine and storage integration.</string>
+    <string name="plan_free_label">Free</string>
+    <string name="plan_pro_label">Pro</string>
+
+    <!-- Location Foreground Service notification -->
+    <string name="tracking_channel_name">Ride tracking</string>
+    <string name="tracking_channel_description">Shows active GPS route recording status during a ride.</string>
+    <string name="tracking_notification_title">Recording ride</string>
+    <string name="tracking_notification_stop">Stop</string>
+
+    <!-- S1 Map strings (Section 6.1 & 10.2) -->
+    <string name="map_finding_position">Finding position</string>
+    <string name="map_recording_active">Tracking live</string>
+    <string name="map_permission_denied">Location permission denied</string>
+    <string name="map_grant_permission">Allow location</string>
+    <string name="map_unavailable_offline_free">Map unavailable offline. Connect to load online tiles.</string>
+    <string name="map_unavailable_offline_pro">Map unavailable offline. Download a local region in Offline maps.</string>
+    <string name="map_legend_new_road">New road</string>
+    <string name="map_legend_explored">Explored</string>
+    <string name="map_active_vehicle_prefix">Vehicle: %1$s</string>
+    <string name="map_no_vehicle_set">No vehicle set (using default)</string>
+    <string name="map_viewing_ride_banner">Viewing recorded ride</string>
+    <string name="map_back_to_live">Back to live</string>
+    <string name="map_center_on_rider">Center on rider</string>
+
+    <!-- S2 Rides strings (Section 6.2 & 10.2) -->
+    <string name="rides_free_window_note">Showing local rides from the last 30 days. Pro keeps lifetime history with cloud backup.</string>
+    <string name="rides_pro_lifetime_note">Lifetime route history with cloud backup.</string>
+    <string name="rides_error_load">Could not load rides</string>
+    <string name="rides_backup_failed_banner">Backup failed. Retry cloud sync.</string>
+    <string name="rides_retry_backup">Retry backup</string>
+    <string name="rides_badge_new_road">New road</string>
+    <string name="rides_badge_explored">Explored only</string>
+    <string name="rides_backup_synced">Synced</string>
+    <string name="rides_backup_pending">Backup pending</string>
+    <string name="rides_backup_failed">Backup failed</string>
+    <string name="rides_backup_local">Local only</string>
+
+    <!-- S3 Garage strings (Section 6.3 & 10.2) -->
+    <string name="garage_vehicle_name_label">Vehicle name</string>
+    <string name="garage_vehicle_name_hint">Example: Honda CB150R</string>
+    <string name="garage_vehicle_name_error">Enter a vehicle name</string>
+    <string name="garage_save_error">Could not save the vehicle</string>
+    <string name="garage_active_badge">Active</string>
+    <string name="garage_set_active">Use for tracking</string>
+    <string name="garage_delete_vehicle">Remove vehicle</string>
+    <string name="garage_free_limit_note">Free supports 1 vehicle. Upgrade to Pro to add more motorcycles with distinct route colors.</string>
+    <string name="garage_pro_multi_note">Pro Multi-Garage enabled. Each motorcycle gets a distinct route color.</string>
+    <string name="garage_pro_dialog_title">Pro Multi-Garage</string>
+    <string name="garage_pro_dialog_body">Free supports 1 vehicle. Upgrade to Pro to add more than 1 motorcycle with a different route color per bike.</string>
+    <string name="garage_pro_dialog_dismiss">Close</string>
+
+    <!-- S8 Plan strings (Section 6.8 & 10.2) -->
+    <string name="plan_current_badge">Current plan</string>
+    <string name="plan_price_placeholder">[REAL DATA]</string>
+    <string name="plan_coming_soon_label">Upgrade to Pro (Coming soon)</string>
+    <string name="plan_error_load">Could not load plan status</string>
+    <string name="plan_row_tracking_title">Real-time new route tracking</string>
+    <string name="plan_row_tracking_free">Yes</string>
+    <string name="plan_row_tracking_pro">Yes</string>
+    <string name="plan_row_history_title">Route history</string>
+    <string name="plan_row_history_free">Local, up to 30 days</string>
+    <string name="plan_row_history_pro">Lifetime storage + cloud backup</string>
+    <string name="plan_row_vehicles_title">Vehicles</string>
+    <string name="plan_row_vehicles_free">1 vehicle</string>
+    <string name="plan_row_vehicles_pro">More than 1, distinct route colors</string>
+    <string name="plan_row_map_title">Map</string>
+    <string name="plan_row_map_free">Standard map (online mode)</string>
+    <string name="plan_row_map_pro">Interactive offline vector maps</string>
+
+    <!-- S4 Open Maps strings (Section 6.4 & 10.2) -->
+    <string name="open_maps_error_load">Could not load maps</string>
+    <string name="open_maps_payment_failed">Payment failed</string>
+    <string name="open_maps_opener_label">By %1$s</string>
+    <string name="open_maps_price_label">Opener price</string>
+    <string name="open_maps_tax_label">App tax</string>
+    <string name="open_maps_total_label">Total</string>
+    <string name="open_maps_view_purchased">Open purchased map</string>
+    <string name="open_maps_confirm_title">Confirm map purchase</string>
+    <string name="open_maps_confirm_pay">Confirm and view map</string>
+    <string name="open_maps_cancel">Cancel</string>
+    <string name="open_maps_tax_note">Tax rate pending Q6; shown as [REAL DATA] when zero.</string>
+
+    <!-- S5 Open Map Wizard strings (Section 6.5 & 10.2) -->
+    <string name="wizard_step_route">1. Route</string>
+    <string name="wizard_step_hints">2. Hints</string>
+    <string name="wizard_step_price">3. Price</string>
+    <string name="wizard_next">Next</string>
+    <string name="wizard_previous">Back</string>
+    <string name="wizard_title_label">Map title</string>
+    <string name="wizard_title_hint">Example: Lembang Morning Loop</string>
+    <string name="wizard_title_error">Enter a title for this open map</string>
+    <string name="wizard_empty_rides">No ride to open yet</string>
+    <string name="wizard_select_ride_error">Select one of your recorded rides</string>
+    <string name="wizard_hint_label">Route hint</string>
+    <string name="wizard_hint_example">Example: Steep hairpin bend after pine ridge</string>
+    <string name="wizard_add_hint">Add hint</string>
+    <string name="wizard_hints_required_error">Add at least one hint along the route</string>
+    <string name="wizard_price_label">Price you want to be paid</string>
+    <string name="wizard_price_hint">Numeric amount (currency pending Q7)</string>
+    <string name="wizard_price_error">Enter a valid amount greater than 0</string>
+    <string name="wizard_tax_preview">App tax: [REAL DATA]</string>
+    <string name="wizard_publish_error">Publish failed</string>
+
+    <!-- S6 Purchased Map strings (Section 6.6 & 10.2) -->
+    <string name="purchased_map_empty">No purchased maps yet</string>
+    <string name="purchased_map_loading">Loading the route</string>
+    <string name="purchased_map_error">Could not load the map or its hints</string>
+    <string name="purchased_map_hints_heading">Hints along the route</string>
+
+    <!-- S7 Offline Maps strings (Section 6.7 & 10.2) -->
+    <string name="offline_pro_description">Download a vector map of a local area for sunmori or remote rides with little or no internet signal.</string>
+    <string name="offline_region_name_label">Area name</string>
+    <string name="offline_region_name_default">Local Riding Area</string>
+    <string name="offline_status_downloaded">Downloaded</string>
+    <string name="offline_status_downloading">Downloading</string>
+    <string name="offline_status_failed">Download failed</string>
+    <string name="offline_status_not_downloaded">Not downloaded</string>
+    <string name="offline_retry_download">Retry download</string>
+    <string name="offline_download_complete_toast">Offline map download complete</string>
+    <string name="offline_download_failed_toast">Offline map download failed</string>
+</resources>

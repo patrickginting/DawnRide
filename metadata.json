@@ -1,0 +1,6 @@
+{
+  "name": "DawnRide",
+  "description": "Unexplored route mapping for motorcycle riders with an Open Map marketplace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
