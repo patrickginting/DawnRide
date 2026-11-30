@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -25,13 +24,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.TwoWheeler
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -53,12 +48,25 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.DawnRideApplication
 import com.example.R
-import com.example.data.local.entity.PlanTier
-import com.example.data.local.entity.VehicleEntity
+import com.example.ui.components.DawnRideBadge
+import com.example.ui.components.DawnRideCard
+import com.example.ui.components.DawnRideEmptyState
+import com.example.ui.components.DawnRideErrorState
+import com.example.ui.components.DawnRideLoadingSkeleton
+import com.example.ui.components.DawnRidePrimaryButton
+import com.example.ui.components.DawnRideSecondaryButton
 import com.example.ui.components.ivoryFocusRing
-import com.example.ui.components.sunriseRim
+import com.example.ui.theme.AccentCrimson
+import com.example.ui.theme.BackgroundObsidian
+import com.example.ui.theme.BorderHairline
+import com.example.ui.theme.ErrorCoral
 import com.example.ui.theme.MapColors
-import com.example.ui.theme.StatusBadgeShape
+import com.example.ui.theme.NestedCardShape
+import com.example.ui.theme.PrimaryActionButtonShape
+import com.example.ui.theme.PrimaryCardShape
+import com.example.ui.theme.SurfaceGraphite
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
 
 @Composable
 fun GarageScreen(
@@ -72,16 +80,16 @@ fun GarageScreen(
     )
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val existingVehicles = (uiState.contentState as? GarageContentState.Ready)?.vehicles.orEmpty()
-    val canEnterNewVehicle = uiState.planTier == PlanTier.PRO || existingVehicles.isEmpty()
+    val existingItems = (uiState.contentState as? GarageContentState.Ready)?.items.orEmpty()
+    val canEnterNewVehicle = uiState.entitlement.isProActive || existingItems.isEmpty()
 
     if (uiState.showProUpgradePrompt) {
         AlertDialog(
             onDismissRequest = viewModel::dismissProPrompt,
-            shape = MaterialTheme.shapes.large,
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            titleContentColor = MaterialTheme.colorScheme.onSurface,
-            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            shape = PrimaryCardShape,
+            containerColor = SurfaceGraphite,
+            titleContentColor = TextPrimary,
+            textContentColor = TextSecondary,
             title = {
                 Text(
                     text = stringResource(R.string.garage_pro_dialog_title),
@@ -95,35 +103,25 @@ fun GarageScreen(
                 )
             },
             confirmButton = {
-                Button(
+                DawnRidePrimaryButton(
+                    text = stringResource(R.string.action_upgrade_to_pro),
                     onClick = {
                         viewModel.dismissProPrompt()
                         onUpgradeToPro()
                     },
-                    shape = MaterialTheme.shapes.small,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .ivoryFocusRing(MaterialTheme.shapes.small)
-                        .testTag("garage_pro_dialog_upgrade_button"),
-                ) {
-                    Text(text = stringResource(R.string.action_upgrade_to_pro))
-                }
+                    modifier = Modifier.testTag("garage_pro_dialog_upgrade_button"),
+                )
             },
             dismissButton = {
                 TextButton(
                     onClick = viewModel::dismissProPrompt,
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .ivoryFocusRing(MaterialTheme.shapes.small)
                         .testTag("garage_pro_dialog_dismiss_button"),
                 ) {
                     Text(
                         text = stringResource(R.string.garage_pro_dialog_dismiss),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = TextPrimary,
                     )
                 }
             },
@@ -133,7 +131,7 @@ fun GarageScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(BackgroundObsidian)
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         Column(
@@ -151,32 +149,30 @@ fun GarageScreen(
                 Icon(
                     imageVector = Icons.Outlined.TwoWheeler,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = AccentCrimson,
                     modifier = Modifier.size(24.dp),
                 )
                 Text(
                     text = stringResource(R.string.screen_title_garage),
                     style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = TextPrimary,
                     modifier = Modifier.semantics { heading() },
                 )
             }
 
-            Surface(
+            DawnRideCard(
+                nested = true,
+                contentPadding = PaddingValues(14.dp),
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Text(
-                    text = if (uiState.planTier == PlanTier.PRO) {
+                    text = if (uiState.entitlement.isProActive) {
                         stringResource(R.string.garage_pro_multi_note)
                     } else {
                         stringResource(R.string.garage_free_limit_note)
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(14.dp),
+                    color = TextSecondary,
                 )
             }
 
@@ -190,26 +186,22 @@ fun GarageScreen(
                             ?: stringResource(R.string.garage_vehicle_name_hint)
                         Text(
                             text = supportText,
-                            color = if (uiState.inputError != null) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                            color = if (uiState.inputError != null) ErrorCoral else TextSecondary,
                         )
                     },
                     isError = uiState.inputError != null,
                     singleLine = true,
-                    shape = MaterialTheme.shapes.small,
+                    shape = PrimaryActionButtonShape,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.onBackground,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                        errorBorderColor = MaterialTheme.colorScheme.error,
-                        focusedLabelColor = MaterialTheme.colorScheme.onBackground,
-                        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        errorLabelColor = MaterialTheme.colorScheme.error,
-                        focusedTextColor = MaterialTheme.colorScheme.onBackground,
-                        unfocusedTextColor = MaterialTheme.colorScheme.onBackground,
-                        cursorColor = MaterialTheme.colorScheme.primary,
+                        focusedBorderColor = TextPrimary,
+                        unfocusedBorderColor = BorderHairline,
+                        errorBorderColor = ErrorCoral,
+                        focusedLabelColor = TextPrimary,
+                        unfocusedLabelColor = TextSecondary,
+                        errorLabelColor = ErrorCoral,
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                        cursorColor = AccentCrimson,
                     ),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(
@@ -217,129 +209,63 @@ fun GarageScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .ivoryFocusRing(MaterialTheme.shapes.small)
+                        .ivoryFocusRing(PrimaryActionButtonShape)
                         .testTag("garage_vehicle_name_input"),
                 )
             }
 
-            // Single rimmed primary button on S3 (Blueprint Section 8.3 & D-09)
-            val buttonShape = MaterialTheme.shapes.small
-            Button(
+            DawnRidePrimaryButton(
+                text = stringResource(R.string.action_add_vehicle),
                 onClick = viewModel::onAddVehicleClicked,
-                enabled = !uiState.isSaving,
-                shape = buttonShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
+                isLoading = uiState.isSaving,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .minimumInteractiveComponentSize()
-                    .height(48.dp)
-                    .sunriseRim(buttonShape)
-                    .ivoryFocusRing(buttonShape)
                     .testTag("garage_add_vehicle_button"),
-            ) {
-                if (uiState.isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier
-                            .padding(end = 8.dp)
-                            .size(18.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.dp,
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.action_add_vehicle),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
+            )
 
             if (uiState.saveError != null) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                    shape = NestedCardShape,
+                    color = BackgroundObsidian,
+                    border = BorderStroke(1.dp, ErrorCoral),
                 ) {
                     Text(
                         text = uiState.saveError.orEmpty(),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
+                        color = ErrorCoral,
                         modifier = Modifier.padding(12.dp),
                     )
                 }
             }
 
             when (val content = uiState.contentState) {
-                is GarageContentState.Loading -> {
-                    GarageLoadingSkeleton()
-                }
+                is GarageContentState.Loading -> DawnRideLoadingSkeleton(itemCount = 2)
 
-                is GarageContentState.Empty -> {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.empty_garage),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(20.dp),
-                        )
-                    }
-                }
+                is GarageContentState.Empty -> DawnRideEmptyState(
+                    message = stringResource(R.string.empty_garage),
+                )
 
-                is GarageContentState.Error -> {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                text = content.message,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            OutlinedButton(
-                                onClick = viewModel::retryLoad,
-                                shape = MaterialTheme.shapes.small,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .ivoryFocusRing(MaterialTheme.shapes.small)
-                                    .testTag("garage_retry_load_button"),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.action_retry),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                        }
-                    }
-                }
+                is GarageContentState.Error -> DawnRideErrorState(
+                    message = content.message,
+                    onRetry = viewModel::retryLoad,
+                    retryTestTag = "garage_retry_load_button",
+                )
 
                 is GarageContentState.Ready -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 24.dp),
+                        contentPadding = PaddingValues(bottom = 104.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         items(
-                            items = content.vehicles,
-                            key = { it.id },
-                        ) { vehicle ->
+                            items = content.items,
+                            key = { it.vehicle.id },
+                        ) { item ->
                             VehicleCard(
-                                vehicle = vehicle,
-                                onSetActive = { viewModel.setActiveVehicle(vehicle.id) },
-                                onDelete = { viewModel.deleteVehicle(vehicle) },
+                                item = item,
+                                onSetActive = { viewModel.setActiveVehicle(item.vehicle.id) },
+                                onDelete = { viewModel.deleteVehicle(item.vehicle) },
                             )
                         }
                     }
@@ -351,45 +277,34 @@ fun GarageScreen(
 
 @Composable
 private fun VehicleCard(
-    vehicle: VehicleEntity,
+    item: GarageVehicleItem,
     onSetActive: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val vehicle = item.vehicle
     val colorIndex = vehicle.colorIndex.coerceAtLeast(0) % MapColors.Vehicles.size
     val routeColor = MapColors.Vehicles[colorIndex]
-    val routeColorName = when (colorIndex) {
-        0 -> "Sky Haze route"
-        1 -> "Plum Smoke route"
-        else -> "Plum Bloom route"
-    }
+    val routeColorName = "${MapColors.vehicleColorName(colorIndex)} route"
 
-    Surface(
+    DawnRideCard(
+        borderColor = if (vehicle.isActive) AccentCrimson else BorderHairline,
+        borderWidth = if (vehicle.isActive) 1.5.dp else 1.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("garage_vehicle_card_${vehicle.id}"),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(
-            width = if (vehicle.isActive) 1.5.dp else 1.dp,
-            color = if (vehicle.isActive) {
-                MaterialTheme.colorScheme.outline
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            },
-        ),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
                         text = vehicle.name,
@@ -398,84 +313,60 @@ private fun VehicleCard(
                         } else {
                             MaterialTheme.typography.bodyLarge
                         },
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = TextPrimary,
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .background(routeColor, CircleShape),
-                        )
-                        Text(
-                            text = routeColorName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (item.isReadOnly) {
+                        DawnRideBadge(
+                            text = stringResource(R.string.badge_read_only),
+                            highlighted = false,
+                            modifier = Modifier.testTag("garage_vehicle_readonly_${vehicle.id}"),
                         )
                     }
                 }
-
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .ivoryFocusRing(MaterialTheme.shapes.small)
-                        .testTag("garage_delete_vehicle_${vehicle.id}"),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = stringResource(R.string.garage_delete_vehicle),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .background(routeColor, CircleShape),
+                    )
+                    Text(
+                        text = routeColorName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary,
                     )
                 }
             }
 
-            if (vehicle.isActive) {
-                Surface(
-                    shape = StatusBadgeShape,
-                    color = MaterialTheme.colorScheme.surface,
-                ) {
-                    Text(
-                        text = stringResource(R.string.garage_active_badge),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                    )
-                }
-            } else {
-                OutlinedButton(
-                    onClick = onSetActive,
-                    shape = MaterialTheme.shapes.small,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .ivoryFocusRing(MaterialTheme.shapes.small)
-                        .testTag("garage_activate_vehicle_${vehicle.id}"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.garage_set_active),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .ivoryFocusRing(PrimaryActionButtonShape)
+                    .testTag("garage_delete_vehicle_${vehicle.id}"),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.DeleteOutline,
+                    contentDescription = stringResource(R.string.garage_delete_vehicle),
+                    tint = TextSecondary,
+                )
             }
         }
-    }
-}
 
-@Composable
-private fun GarageLoadingSkeleton() {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        repeat(2) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(84.dp),
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {}
+        if (vehicle.isActive) {
+            DawnRideBadge(
+                text = stringResource(R.string.garage_active_badge),
+                highlighted = true,
+            )
+        } else {
+            DawnRideSecondaryButton(
+                text = stringResource(R.string.garage_set_active),
+                enabled = !item.isReadOnly,
+                onClick = onSetActive,
+                modifier = Modifier.testTag("garage_activate_vehicle_${vehicle.id}"),
+            )
         }
     }
 }

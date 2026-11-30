@@ -12,11 +12,13 @@ import com.example.data.local.entity.OfflineRegionStatus
 import com.example.data.local.entity.OpenMapEntity
 import com.example.data.local.entity.OpenMapWithHints
 import com.example.data.local.entity.PlanTier
+import com.example.data.local.entity.PromotedOpenMapWithHints
 import com.example.data.local.entity.PurchaseEntity
 import com.example.data.local.entity.RideEntity
 import com.example.data.local.entity.RideWithPoints
 import com.example.data.local.entity.RiderEntity
 import com.example.data.local.entity.RouteHintEntity
+import com.example.data.local.entity.RoutePromotionEntity
 import com.example.data.local.entity.TrackPointEntity
 import com.example.data.local.entity.VehicleEntity
 import kotlinx.coroutines.flow.Flow
@@ -34,12 +36,29 @@ interface RiderDao {
 
     @Query("UPDATE riders SET plan = :plan WHERE id = :riderId")
     suspend fun updatePlan(riderId: String, plan: PlanTier)
+
+    @Query("UPDATE riders SET displayName = :displayName, email = :email WHERE id = :riderId")
+    suspend fun updateProfile(riderId: String, displayName: String, email: String)
+
+    @Query(
+        "UPDATE riders SET plan = :plan, subscriptionStartedAtMillis = :subscriptionStartedAtMillis, " +
+            "planExpiresAtMillis = :planExpiresAtMillis WHERE id = :riderId",
+    )
+    suspend fun updateSubscription(
+        riderId: String,
+        plan: PlanTier,
+        subscriptionStartedAtMillis: Long?,
+        planExpiresAtMillis: Long?,
+    )
 }
 
 @Dao
 interface VehicleDao {
     @Query("SELECT * FROM vehicles WHERE riderId = :riderId ORDER BY createdAtMillis ASC")
     fun observeVehicles(riderId: String): Flow<List<VehicleEntity>>
+
+    @Query("SELECT * FROM vehicles WHERE riderId = :riderId ORDER BY createdAtMillis ASC")
+    suspend fun getVehicles(riderId: String): List<VehicleEntity>
 
     @Query("SELECT * FROM vehicles WHERE riderId = :riderId AND isActive = 1 LIMIT 1")
     fun observeActiveVehicle(riderId: String): Flow<VehicleEntity?>
@@ -100,6 +119,18 @@ interface RideDao {
     @Query("SELECT * FROM rides WHERE id = :rideId LIMIT 1")
     suspend fun getRideWithPoints(rideId: Long): RideWithPoints?
 
+    @Query("SELECT COUNT(*) FROM rides WHERE riderId = :riderId")
+    fun observeSavedRideCount(riderId: String): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM rides WHERE riderId = :riderId")
+    suspend fun getSavedRideCount(riderId: String): Int
+
+    @Query("DELETE FROM rides WHERE id = :rideId")
+    suspend fun deleteRide(rideId: Long)
+
+    @Query("DELETE FROM rides WHERE id IN (:rideIds)")
+    suspend fun deleteRides(rideIds: List<Long>)
+
     // Historical track points for FR-02 unexplored route comparison (Pro: all time)
     @Query(
         "SELECT tp.* FROM track_points tp INNER JOIN rides r ON tp.rideId = r.id " +
@@ -155,6 +186,33 @@ interface OpenMapDao {
     fun observeAllOpenMapsWithHints(): Flow<List<OpenMapWithHints>>
 
     @Transaction
+    @Query(
+        "SELECT om.*, " +
+            "CASE WHEN COUNT(rp.id) > 0 THEN 1 ELSE 0 END AS isPromotedActive, " +
+            "MAX(rp.startsAtMillis) AS promotedAtMillis, " +
+            "MAX(rp.expiresAtMillis) AS promotionExpiresAtMillis " +
+            "FROM open_maps om " +
+            "LEFT JOIN route_promotions rp ON rp.openMapId = om.id " +
+            "AND rp.status = 'ACTIVE' AND rp.expiresAtMillis > :nowMillis " +
+            "GROUP BY om.id " +
+            "ORDER BY isPromotedActive DESC, promotedAtMillis DESC, om.createdAtMillis DESC",
+    )
+    fun observePromotedOpenMapsWithHints(nowMillis: Long): Flow<List<PromotedOpenMapWithHints>>
+
+    @Query("SELECT * FROM open_maps WHERE openerRiderId = :riderId ORDER BY createdAtMillis DESC")
+    fun observePublishedOpenMapsBySeller(riderId: String): Flow<List<OpenMapEntity>>
+
+    @Query(
+        "SELECT * FROM route_promotions WHERE sellerRiderId = :riderId " +
+            "AND status = 'ACTIVE' AND expiresAtMillis > :nowMillis " +
+            "ORDER BY startsAtMillis DESC",
+    )
+    fun observeActivePromotionsForSeller(
+        riderId: String,
+        nowMillis: Long,
+    ): Flow<List<RoutePromotionEntity>>
+
+    @Transaction
     @Query("SELECT * FROM open_maps WHERE id = :openMapId LIMIT 1")
     fun observeOpenMapWithHints(openMapId: Long): Flow<OpenMapWithHints?>
 
@@ -181,6 +239,15 @@ interface OpenMapDao {
         }
         return openMapId
     }
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPromotion(promotion: RoutePromotionEntity): Long
+
+    @Query(
+        "UPDATE route_promotions SET status = 'EXPIRED' " +
+            "WHERE status = 'ACTIVE' AND expiresAtMillis <= :nowMillis",
+    )
+    suspend fun expireStalePromotions(nowMillis: Long)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPurchase(purchase: PurchaseEntity): Long

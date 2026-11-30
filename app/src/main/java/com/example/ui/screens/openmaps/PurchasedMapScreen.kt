@@ -24,12 +24,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.BottomSheetScaffold
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -53,9 +52,21 @@ import com.example.DawnRideApplication
 import com.example.R
 import com.example.data.local.entity.PlanTier
 import com.example.data.local.entity.RouteHintEntity
+import com.example.ui.components.DawnRideCard
+import com.example.ui.components.DawnRideEmptyState
+import com.example.ui.components.DawnRideErrorState
+import com.example.ui.components.DawnRideLoadingSkeleton
 import com.example.ui.components.DawnRideMapView
 import com.example.ui.components.ivoryFocusRing
-import com.example.ui.theme.PlumBloom
+import com.example.ui.theme.AccentCrimson
+import com.example.ui.theme.BackgroundObsidian
+import com.example.ui.theme.BorderHairline
+import com.example.ui.theme.BottomSheetTopShape
+import com.example.ui.theme.NestedCardShape
+import com.example.ui.theme.PrimaryActionButtonShape
+import com.example.ui.theme.SurfaceGraphite
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.withTabularFigures
 import kotlinx.coroutines.launch
 
@@ -90,7 +101,7 @@ fun PurchasedMapScreen(
             Box(
                 modifier = modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(BackgroundObsidian)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(16.dp),
             ) {
@@ -105,29 +116,7 @@ fun PurchasedMapScreen(
                         title = stringResource(R.string.screen_title_purchased_map),
                         onBack = onBack,
                     )
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(20.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                strokeWidth = 2.dp,
-                            )
-                            Text(
-                                text = stringResource(R.string.purchased_map_loading),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
+                    DawnRideLoadingSkeleton(itemCount = 2)
                 }
             }
         }
@@ -136,7 +125,7 @@ fun PurchasedMapScreen(
             Box(
                 modifier = modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(BackgroundObsidian)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(16.dp),
             ) {
@@ -151,19 +140,7 @@ fun PurchasedMapScreen(
                         title = stringResource(R.string.screen_title_purchased_map),
                         onBack = onBack,
                     )
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.purchased_map_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(20.dp),
-                        )
-                    }
+                    DawnRideEmptyState(message = stringResource(R.string.purchased_map_empty))
                 }
             }
         }
@@ -172,7 +149,7 @@ fun PurchasedMapScreen(
             Box(
                 modifier = modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(BackgroundObsidian)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(16.dp),
             ) {
@@ -187,37 +164,11 @@ fun PurchasedMapScreen(
                         title = stringResource(R.string.screen_title_purchased_map),
                         onBack = onBack,
                     )
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                text = content.message,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            OutlinedButton(
-                                onClick = viewModel::retryLoad,
-                                shape = MaterialTheme.shapes.small,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .ivoryFocusRing(MaterialTheme.shapes.small)
-                                    .testTag("purchased_map_retry_button"),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.action_retry),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                        }
-                    }
+                    DawnRideErrorState(
+                        message = content.message,
+                        onRetry = viewModel::retryLoad,
+                        retryTestTag = "purchased_map_retry_button",
+                    )
                 }
             }
         }
@@ -231,11 +182,11 @@ fun PurchasedMapScreen(
                 modifier = modifier.fillMaxSize(),
                 scaffoldState = scaffoldState,
                 sheetPeekHeight = 220.dp,
-                sheetShape = MaterialTheme.shapes.extraLarge,
-                sheetContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                sheetContentColor = MaterialTheme.colorScheme.onSurface,
+                sheetShape = BottomSheetTopShape,
+                sheetContainerColor = SurfaceGraphite,
+                sheetContentColor = TextPrimary,
                 sheetShadowElevation = 6.dp,
-                containerColor = MaterialTheme.colorScheme.background,
+                containerColor = BackgroundObsidian,
                 sheetContent = {
                     Column(
                         modifier = Modifier
@@ -251,7 +202,7 @@ fun PurchasedMapScreen(
                             Text(
                                 text = openMap.title,
                                 style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = TextPrimary,
                                 modifier = Modifier.semantics { heading() },
                             )
                             Text(
@@ -260,14 +211,14 @@ fun PurchasedMapScreen(
                                     openMap.openerName,
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = TextSecondary,
                             )
                         }
 
                         Text(
                             text = stringResource(R.string.purchased_map_hints_heading),
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = TextPrimary,
                         )
 
                         LazyColumn(
@@ -290,11 +241,9 @@ fun PurchasedMapScreen(
                         }
                     }
                 },
-            ) { innerPadding ->
+            ) { _ ->
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
+                    modifier = Modifier.fillMaxSize(),
                 ) {
                     DawnRideMapView(
                         historicalRides = ridesToShow,
@@ -303,6 +252,7 @@ fun PurchasedMapScreen(
                         isOffline = false,
                         focusedRide = content.routeRide,
                         hints = hints,
+                        interactive = true,
                         onHintClick = { tapped ->
                             viewModel.selectHint(tapped.id)
                             coroutineScope.launch { sheetState.expand() }
@@ -315,9 +265,9 @@ fun PurchasedMapScreen(
                             .align(Alignment.TopStart)
                             .windowInsetsPadding(WindowInsets.safeDrawing)
                             .padding(16.dp),
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        shape = NestedCardShape,
+                        color = SurfaceGraphite,
+                        border = BorderStroke(1.dp, BorderHairline),
                     ) {
                         PurchasedMapTopHeader(
                             title = stringResource(R.string.screen_title_purchased_map),
@@ -346,19 +296,19 @@ private fun PurchasedMapTopHeader(
             onClick = onBack,
             modifier = Modifier
                 .minimumInteractiveComponentSize()
-                .ivoryFocusRing(MaterialTheme.shapes.small)
+                .ivoryFocusRing(PrimaryActionButtonShape)
                 .testTag("purchased_map_back_button"),
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = stringResource(R.string.action_back),
-                tint = MaterialTheme.colorScheme.onBackground,
+                tint = TextPrimary,
             )
         }
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
+            color = TextPrimary,
             modifier = Modifier.semantics { heading() },
         )
     }
@@ -371,41 +321,35 @@ private fun HintItemRow(
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = MaterialTheme.shapes.medium
-    Surface(
+    DawnRideCard(
+        nested = true,
+        borderColor = if (isSelected) AccentCrimson else BorderHairline,
+        borderWidth = if (isSelected) 1.5.dp else 1.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .ivoryFocusRing(shape)
+            .clip(NestedCardShape)
             .clickable(onClick = onClick)
             .testTag("purchased_hint_${hint.id}"),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            width = if (isSelected) 1.5.dp else 1.dp,
-            color = if (isSelected) PlumBloom else MaterialTheme.colorScheme.outlineVariant,
-        ),
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(
                 modifier = Modifier
                     .size(10.dp)
-                    .background(PlumBloom, CircleShape),
+                    .background(AccentCrimson, CircleShape),
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = "Hint ${index + 1}",
                     style = MaterialTheme.typography.labelMedium.withTabularFigures(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = TextSecondary,
                 )
                 Text(
                     text = hint.hintText,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = TextPrimary,
                 )
             }
         }

@@ -1,47 +1,101 @@
 <resources>
     <string name="app_name">DawnRide</string>
 
-    <!-- Navigation destinations (Section 6.0) -->
-    <string name="nav_map">Map</string>
+    <!-- Navigation destinations (v4: 3 tabs + sidebar) -->
+    <string name="nav_dashboard">Dashboard</string>
     <string name="nav_rides">Rides</string>
     <string name="nav_garage">Garage</string>
-    <string name="nav_open_maps">Open Maps</string>
-    <string name="nav_plan">Plan</string>
+
+    <!-- Sidebar -->
+    <string name="sidebar_open">Buka menu</string>
+    <string name="sidebar_close">Tutup menu</string>
+    <string name="sidebar_email_unset">Email belum diatur</string>
+    <string name="sidebar_menu_account">Akun</string>
+    <string name="sidebar_menu_settings">Setting</string>
+    <string name="sidebar_menu_plan">Plan</string>
+    <string name="sidebar_menu_promote">Promosi Rute</string>
+    <string name="badge_live">LIVE</string>
+    <string name="badge_ready">READY</string>
+    <string name="badge_top">TOP</string>
+    <string name="badge_read_only">READ-ONLY</string>
 
     <!-- Screen titles -->
-    <string name="screen_title_map">Live Map</string>
+    <string name="screen_title_dashboard">Dashboard</string>
     <string name="screen_title_rides">Rides</string>
     <string name="screen_title_garage">Garage</string>
-    <string name="screen_title_open_maps">Open Maps</string>
     <string name="screen_title_open_map_wizard">Open a Map</string>
     <string name="screen_title_purchased_map">Purchased Map</string>
     <string name="screen_title_offline_maps">Offline Maps</string>
     <string name="screen_title_plan">Plan</string>
+    <string name="screen_title_promote_route">Promosi Rute</string>
+    <string name="screen_title_account">Akun</string>
+    <string name="screen_title_settings">Setting</string>
 
-    <!-- Common labels and Blueprint Section 7.11 copy -->
+    <!-- Dashboard -->
+    <string name="dashboard_search_hint">Cari rute atau Open Maps…</string>
+    <string name="dashboard_active_ride">Active Ride</string>
+    <string name="dashboard_start_track">Start Track</string>
+    <string name="dashboard_offline">Offline</string>
+    <string name="dashboard_publish">+ Publish</string>
+    <string name="dashboard_recent_rides">Recent Rides</string>
+    <string name="dashboard_open_maps">Open Maps</string>
+    <string name="dashboard_see_more">See more</string>
+    <string name="dashboard_filter_all">All</string>
+    <string name="dashboard_filter_live">Live Map</string>
+    <string name="dashboard_filter_my_rides">My Rides</string>
+    <string name="dashboard_filter_open_maps">Open Maps</string>
+    <string name="dashboard_filter_offline">Offline</string>
+
+    <!-- Common labels -->
     <string name="action_back">Navigate back</string>
     <string name="action_start_tracking">Start tracking</string>
     <string name="action_stop_and_save_ride">Stop and save ride</string>
     <string name="action_offline_maps">Offline maps</string>
     <string name="action_add_vehicle">Add vehicle</string>
     <string name="action_buy_map">Buy map</string>
-    <string name="action_open_a_map">Open a map</string>
+    <string name="action_open_a_map">+ Publish Map</string>
     <string name="action_publish_open_map">Publish open map</string>
     <string name="action_download_offline_map">Download offline map</string>
     <string name="action_retry">Retry</string>
     <string name="action_upgrade_to_pro">Upgrade to Pro</string>
 
-    <!-- Empty states (Section 10.2) -->
+    <!-- Empty states -->
     <string name="empty_map_rides">No rides yet on this device</string>
     <string name="empty_rides">No rides yet</string>
     <string name="empty_garage">No vehicle yet</string>
     <string name="empty_open_maps">No open maps available</string>
     <string name="empty_offline_maps">No offline map downloaded</string>
 
-    <!-- Placeholders / Status -->
-    <string name="step_foundation_ready">Shell ready for route engine and storage integration.</string>
+    <!-- Plan labels & honest placeholders -->
     <string name="plan_free_label">Free</string>
     <string name="plan_pro_label">Pro</string>
+    <string name="plan_pro_badge">PRO</string>
+    <string name="plan_price_placeholder">[Harga PRO]</string>
+    <string name="plan_duration_placeholder">[Durasi]</string>
+    <string name="plan_discount_placeholder">[DISKON_PRO]</string>
+    <string name="plan_tax_placeholder">[App Tax]</string>
+    <string name="plan_coming_soon_label">Aktifkan PRO (Dev Lokal)</string>
+    <string name="plan_active_pro_label">Paket PRO Aktif</string>
+    <string name="plan_current_badge">Current plan</string>
+    <string name="plan_error_load">Could not load plan status</string>
+    <string name="plan_row_tracking_title">Real-time new route tracking</string>
+    <string name="plan_row_tracking_free">Ya</string>
+    <string name="plan_row_tracking_pro">Ya</string>
+    <string name="plan_row_vehicles_title">Kendaraan (Garage)</string>
+    <string name="plan_row_vehicles_free">Maksimal 1 motor</string>
+    <string name="plan_row_vehicles_pro">Lebih dari 1 motor + warna rute unik per motor</string>
+    <string name="plan_row_promo_discount_title">Diskon Promosi Rute</string>
+    <string name="plan_row_promo_discount_free">Biaya normal (0%)</string>
+    <string name="plan_row_promo_discount_pro">Potongan [DISKON_PRO] pada biaya promosi jualan</string>
+    <string name="plan_row_map_title">Peta Offline (OfflineMaps)</string>
+    <string name="plan_row_map_free">Online standar</string>
+    <string name="plan_row_map_pro">Peta vektor offline interaktif (unduh area lokal)</string>
+    <string name="plan_row_history_title">History Rute &amp; Backup</string>
+    <string name="plan_row_history_free">Lokal 30 hari (LOCAL_ONLY)</string>
+    <string name="plan_row_history_pro">Riwayat penuh selama masa subs aktif + cloud backup</string>
+    <string name="plan_row_saved_limit_title">Batas Rute Tersimpan</string>
+    <string name="plan_row_saved_limit_free">Maksimal 20 rute (20 / 20)</string>
+    <string name="plan_row_saved_limit_pro">Tanpa batas (&gt; 20 rute tersimpan)</string>
 
     <!-- Location Foreground Service notification -->
     <string name="tracking_channel_name">Ride tracking</string>
@@ -49,14 +103,17 @@
     <string name="tracking_notification_title">Recording ride</string>
     <string name="tracking_notification_stop">Stop</string>
 
-    <!-- S1 Map strings (Section 6.1 & 10.2) -->
+    <!-- Rides Live Track -->
+    <string name="rides_tab_live">Live Track</string>
+    <string name="rides_tab_my_rides">My Rides</string>
+    <string name="rides_tab_open_maps">Open Maps</string>
     <string name="map_finding_position">Finding position</string>
     <string name="map_recording_active">Tracking live</string>
     <string name="map_permission_denied">Location permission denied</string>
     <string name="map_grant_permission">Allow location</string>
     <string name="map_unavailable_offline_free">Map unavailable offline. Connect to load online tiles.</string>
     <string name="map_unavailable_offline_pro">Map unavailable offline. Download a local region in Offline maps.</string>
-    <string name="map_legend_new_road">New road</string>
+    <string name="map_legend_new_road">New Road</string>
     <string name="map_legend_explored">Explored</string>
     <string name="map_active_vehicle_prefix">Vehicle: %1$s</string>
     <string name="map_no_vehicle_set">No vehicle set (using default)</string>
@@ -64,7 +121,7 @@
     <string name="map_back_to_live">Back to live</string>
     <string name="map_center_on_rider">Center on rider</string>
 
-    <!-- S2 Rides strings (Section 6.2 & 10.2) -->
+    <!-- My Rides & 20-ride quota -->
     <string name="rides_free_window_note">Showing local rides from the last 30 days. Pro keeps lifetime history with cloud backup.</string>
     <string name="rides_pro_lifetime_note">Lifetime route history with cloud backup.</string>
     <string name="rides_error_load">Could not load rides</string>
@@ -76,8 +133,17 @@
     <string name="rides_backup_pending">Backup pending</string>
     <string name="rides_backup_failed">Backup failed</string>
     <string name="rides_backup_local">Local only</string>
+    <string name="quota_sheet_title">Batas 20 Rute Tercapai</string>
+    <string name="quota_sheet_body">Paket Free menyimpan maksimal 20 rute di perangkat. Rute yang baru saja direkam ditahan sementara agar tidak hilang.</string>
+    <string name="quota_action_delete_old">Hapus Rute Lama</string>
+    <string name="quota_action_view_pro">Lihat Paket PRO</string>
+    <string name="quota_action_later">Nanti Saja</string>
+    <string name="quota_pending_banner">1 rute baru menunggu disimpan (kuota 20 / 20 penuh).</string>
+    <string name="quota_select_mode">Pilih Rute</string>
+    <string name="quota_cancel_select">Batal</string>
+    <string name="quota_delete_selected">Hapus Terpilih (%1$d)</string>
 
-    <!-- S3 Garage strings (Section 6.3 & 10.2) -->
+    <!-- Garage -->
     <string name="garage_vehicle_name_label">Vehicle name</string>
     <string name="garage_vehicle_name_hint">Example: Honda CB150R</string>
     <string name="garage_vehicle_name_error">Enter a vehicle name</string>
@@ -85,44 +151,38 @@
     <string name="garage_active_badge">Active</string>
     <string name="garage_set_active">Use for tracking</string>
     <string name="garage_delete_vehicle">Remove vehicle</string>
-    <string name="garage_free_limit_note">Free supports 1 vehicle. Upgrade to Pro to add more motorcycles with distinct route colors.</string>
+    <string name="garage_free_limit_note">Free supports 1 active vehicle. Extra vehicles remain saved as read-only if downgraded.</string>
     <string name="garage_pro_multi_note">Pro Multi-Garage enabled. Each motorcycle gets a distinct route color.</string>
     <string name="garage_pro_dialog_title">Pro Multi-Garage</string>
     <string name="garage_pro_dialog_body">Free supports 1 vehicle. Upgrade to Pro to add more than 1 motorcycle with a different route color per bike.</string>
     <string name="garage_pro_dialog_dismiss">Close</string>
 
-    <!-- S8 Plan strings (Section 6.8 & 10.2) -->
-    <string name="plan_current_badge">Current plan</string>
-    <string name="plan_price_placeholder">[REAL DATA]</string>
-    <string name="plan_coming_soon_label">Upgrade to Pro (Coming soon)</string>
-    <string name="plan_error_load">Could not load plan status</string>
-    <string name="plan_row_tracking_title">Real-time new route tracking</string>
-    <string name="plan_row_tracking_free">Yes</string>
-    <string name="plan_row_tracking_pro">Yes</string>
-    <string name="plan_row_history_title">Route history</string>
-    <string name="plan_row_history_free">Local, up to 30 days</string>
-    <string name="plan_row_history_pro">Lifetime storage + cloud backup</string>
-    <string name="plan_row_vehicles_title">Vehicles</string>
-    <string name="plan_row_vehicles_free">1 vehicle</string>
-    <string name="plan_row_vehicles_pro">More than 1, distinct route colors</string>
-    <string name="plan_row_map_title">Map</string>
-    <string name="plan_row_map_free">Standard map (online mode)</string>
-    <string name="plan_row_map_pro">Interactive offline vector maps</string>
-
-    <!-- S4 Open Maps strings (Section 6.4 & 10.2) -->
+    <!-- Open Maps -->
     <string name="open_maps_error_load">Could not load maps</string>
     <string name="open_maps_payment_failed">Payment failed</string>
     <string name="open_maps_opener_label">By %1$s</string>
-    <string name="open_maps_price_label">Opener price</string>
-    <string name="open_maps_tax_label">App tax</string>
+    <string name="open_maps_price_label">Base Price</string>
+    <string name="open_maps_tax_label">App Tax</string>
     <string name="open_maps_total_label">Total</string>
-    <string name="open_maps_view_purchased">Open purchased map</string>
+    <string name="open_maps_view_purchased">View Map</string>
     <string name="open_maps_confirm_title">Confirm map purchase</string>
     <string name="open_maps_confirm_pay">Confirm and view map</string>
     <string name="open_maps_cancel">Cancel</string>
-    <string name="open_maps_tax_note">Tax rate pending Q6; shown as [REAL DATA] when zero.</string>
+    <string name="open_maps_tax_note">App tax rate uses [App Tax] until billing configuration is finalized.</string>
 
-    <!-- S5 Open Map Wizard strings (Section 6.5 & 10.2) -->
+    <!-- Promote Route -->
+    <string name="promote_info_banner">Rute yang dipromosikan tampil di urutan paling atas pada Open Maps pengguna lain dengan badge TOP.</string>
+    <string name="promote_section_routes">RUTE TERPUBLIKASI</string>
+    <string name="promote_section_packages">PAKET PROMOSI</string>
+    <string name="promote_section_summary">Ringkasan Biaya</string>
+    <string name="promote_empty_routes">Belum ada rute yang Anda publikasikan ke Open Maps.</string>
+    <string name="promote_normal_fee">Biaya Normal</string>
+    <string name="promote_pro_discount">Diskon PRO (%1$s)</string>
+    <string name="promote_total_fee">Total Biaya</string>
+    <string name="promote_cta_pay">Bayar &amp; Promosikan</string>
+    <string name="promote_success_message">Promosi rute berhasil diaktifkan.</string>
+
+    <!-- Open Map Wizard -->
     <string name="wizard_step_route">1. Route</string>
     <string name="wizard_step_hints">2. Hints</string>
     <string name="wizard_step_price">3. Price</string>
@@ -138,18 +198,18 @@
     <string name="wizard_add_hint">Add hint</string>
     <string name="wizard_hints_required_error">Add at least one hint along the route</string>
     <string name="wizard_price_label">Price you want to be paid</string>
-    <string name="wizard_price_hint">Numeric amount (currency pending Q7)</string>
+    <string name="wizard_price_hint">Numeric amount</string>
     <string name="wizard_price_error">Enter a valid amount greater than 0</string>
-    <string name="wizard_tax_preview">App tax: [REAL DATA]</string>
+    <string name="wizard_tax_preview">App tax: [App Tax]</string>
     <string name="wizard_publish_error">Publish failed</string>
 
-    <!-- S6 Purchased Map strings (Section 6.6 & 10.2) -->
+    <!-- Purchased Map -->
     <string name="purchased_map_empty">No purchased maps yet</string>
     <string name="purchased_map_loading">Loading the route</string>
     <string name="purchased_map_error">Could not load the map or its hints</string>
     <string name="purchased_map_hints_heading">Hints along the route</string>
 
-    <!-- S7 Offline Maps strings (Section 6.7 & 10.2) -->
+    <!-- Offline Maps -->
     <string name="offline_pro_description">Download a vector map of a local area for sunmori or remote rides with little or no internet signal.</string>
     <string name="offline_region_name_label">Area name</string>
     <string name="offline_region_name_default">Local Riding Area</string>

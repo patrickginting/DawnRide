@@ -4,6 +4,7 @@ import androidx.room.TypeConverter
 import com.example.data.local.entity.BackupStatus
 import com.example.data.local.entity.OfflineRegionStatus
 import com.example.data.local.entity.PlanTier
+import com.example.data.local.entity.PromotionStatus
 
 class Converters {
     @TypeConverter
@@ -24,4 +25,10 @@ class Converters {
     @TypeConverter
     fun toOfflineRegionStatus(value: String): OfflineRegionStatus =
         OfflineRegionStatus.valueOf(value)
+
+    @TypeConverter
+    fun fromPromotionStatus(value: PromotionStatus): String = value.name
+
+    @TypeConverter
+    fun toPromotionStatus(value: String): PromotionStatus = PromotionStatus.valueOf(value)
 }

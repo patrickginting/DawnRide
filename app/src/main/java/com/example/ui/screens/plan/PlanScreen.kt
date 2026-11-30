@@ -20,14 +20,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -35,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -47,15 +44,27 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.DawnRideApplication
 import com.example.R
 import com.example.data.local.entity.PlanTier
+import com.example.ui.components.DawnRideBadge
+import com.example.ui.components.DawnRideErrorState
+import com.example.ui.components.DawnRideLoadingSkeleton
+import com.example.ui.components.DawnRidePrimaryButton
+import com.example.ui.components.DawnRideSecondaryButton
 import com.example.ui.components.ivoryFocusRing
-import com.example.ui.components.sunriseRim
-import com.example.ui.theme.PlumSmoke
-import com.example.ui.theme.StatusBadgeShape
-import com.example.ui.theme.SunriseBandStops
+import com.example.ui.theme.AccentCrimson
+import com.example.ui.theme.BackgroundObsidian
+import com.example.ui.theme.BorderHairline
+import com.example.ui.theme.ErrorCoral
+import com.example.ui.theme.NestedCardShape
+import com.example.ui.theme.PrimaryActionButtonShape
+import com.example.ui.theme.PrimaryCardShape
+import com.example.ui.theme.SurfaceGraphite
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.withTabularFigures
 
 @Composable
 fun PlanScreen(
+    onBack: () -> Unit,
     onOpenOfflineMaps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -70,7 +79,7 @@ fun PlanScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(BackgroundObsidian)
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         Column(
@@ -84,87 +93,48 @@ fun PlanScreen(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .ivoryFocusRing(PrimaryActionButtonShape)
+                        .testTag("plan_back_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.action_back),
+                        tint = TextPrimary,
+                    )
+                }
                 Icon(
                     imageVector = Icons.Outlined.Layers,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp),
+                    tint = AccentCrimson,
+                    modifier = Modifier.size(22.dp),
                 )
                 Text(
                     text = stringResource(R.string.screen_title_plan),
                     style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = TextPrimary,
                     modifier = Modifier.semantics { heading() },
                 )
             }
 
             when (val content = uiState.contentState) {
-                is PlanContentState.Loading -> {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(20.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                strokeWidth = 2.dp,
-                            )
-                            Text(
-                                text = "Loading plan status",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-                }
+                is PlanContentState.Loading -> DawnRideLoadingSkeleton(itemCount = 2)
 
-                is PlanContentState.Error -> {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                text = content.message,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            OutlinedButton(
-                                onClick = viewModel::retryLoad,
-                                shape = MaterialTheme.shapes.small,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .ivoryFocusRing(MaterialTheme.shapes.small)
-                                    .testTag("plan_retry_load_button"),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.action_retry),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                        }
-                    }
-                }
+                is PlanContentState.Error -> DawnRideErrorState(
+                    message = content.message,
+                    onRetry = viewModel::retryLoad,
+                    retryTestTag = "plan_retry_load_button",
+                )
 
                 is PlanContentState.Ready -> {
                     val currentPlan = content.currentPlan
 
-                    // Two-column comparison table per Blueprint Section 6.8 and D-13
+                    // Two-column comparison table (FREE vs PRO)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -175,16 +145,20 @@ fun PlanScreen(
                             title = stringResource(R.string.plan_free_label),
                             priceLabel = "Free",
                             isCurrent = currentPlan == PlanTier.FREE,
-                            showSunriseBand = false,
+                            isProCard = false,
                             rows = listOf(
                                 stringResource(R.string.plan_row_tracking_title) to
                                     stringResource(R.string.plan_row_tracking_free),
-                                stringResource(R.string.plan_row_history_title) to
-                                    stringResource(R.string.plan_row_history_free),
                                 stringResource(R.string.plan_row_vehicles_title) to
                                     stringResource(R.string.plan_row_vehicles_free),
+                                stringResource(R.string.plan_row_promo_discount_title) to
+                                    stringResource(R.string.plan_row_promo_discount_free),
                                 stringResource(R.string.plan_row_map_title) to
                                     stringResource(R.string.plan_row_map_free),
+                                stringResource(R.string.plan_row_history_title) to
+                                    stringResource(R.string.plan_row_history_free),
+                                stringResource(R.string.plan_row_saved_limit_title) to
+                                    stringResource(R.string.plan_row_saved_limit_free),
                             ),
                             modifier = Modifier
                                 .weight(1f)
@@ -193,19 +167,23 @@ fun PlanScreen(
                         )
 
                         PlanColumnCard(
-                            title = stringResource(R.string.plan_pro_label),
-                            priceLabel = stringResource(R.string.plan_price_placeholder),
+                            title = stringResource(R.string.plan_pro_badge),
+                            priceLabel = "${content.proProduct.displayPrice} / ${content.proProduct.displayDuration}",
                             isCurrent = currentPlan == PlanTier.PRO,
-                            showSunriseBand = true,
+                            isProCard = true,
                             rows = listOf(
                                 stringResource(R.string.plan_row_tracking_title) to
                                     stringResource(R.string.plan_row_tracking_pro),
-                                stringResource(R.string.plan_row_history_title) to
-                                    stringResource(R.string.plan_row_history_pro),
                                 stringResource(R.string.plan_row_vehicles_title) to
                                     stringResource(R.string.plan_row_vehicles_pro),
+                                stringResource(R.string.plan_row_promo_discount_title) to
+                                    stringResource(R.string.plan_row_promo_discount_pro),
                                 stringResource(R.string.plan_row_map_title) to
                                     stringResource(R.string.plan_row_map_pro),
+                                stringResource(R.string.plan_row_history_title) to
+                                    stringResource(R.string.plan_row_history_pro),
+                                stringResource(R.string.plan_row_saved_limit_title) to
+                                    stringResource(R.string.plan_row_saved_limit_pro),
                             ),
                             modifier = Modifier
                                 .weight(1f)
@@ -214,50 +192,45 @@ fun PlanScreen(
                         )
                     }
 
-                    if (currentPlan == PlanTier.FREE) {
-                        val buttonShape = MaterialTheme.shapes.small
-                        // TODO: Wire Google Play Billing once Q7 pricing and Q20 payout model are confirmed (Blueprint Section 6.8 & R-26)
-                        Button(
-                            onClick = {},
-                            enabled = false,
-                            shape = buttonShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .minimumInteractiveComponentSize()
-                                .height(48.dp)
-                                .sunriseRim(buttonShape)
-                                .ivoryFocusRing(buttonShape)
-                                .testTag("plan_upgrade_button"),
+                    if (uiState.upgradeError != null) {
+                        Surface(
+                            shape = NestedCardShape,
+                            color = BackgroundObsidian,
+                            border = BorderStroke(1.dp, ErrorCoral),
                         ) {
                             Text(
-                                text = stringResource(R.string.plan_coming_soon_label),
-                                style = MaterialTheme.typography.labelLarge,
+                                text = uiState.upgradeError.orEmpty(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ErrorCoral,
+                                modifier = Modifier.padding(12.dp),
                             )
                         }
                     }
 
-                    OutlinedButton(
-                        onClick = onOpenOfflineMaps,
-                        shape = MaterialTheme.shapes.small,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .minimumInteractiveComponentSize()
-                            .height(48.dp)
-                            .ivoryFocusRing(MaterialTheme.shapes.small)
-                            .testTag("plan_offline_maps_button"),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.action_offline_maps),
-                            color = MaterialTheme.colorScheme.onSurface,
+                    if (currentPlan == PlanTier.FREE) {
+                        DawnRidePrimaryButton(
+                            text = stringResource(R.string.plan_coming_soon_label),
+                            onClick = viewModel::activateProPlan,
+                            isLoading = uiState.isUpgrading,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("plan_upgrade_button"),
+                        )
+                    } else {
+                        DawnRideBadge(
+                            text = stringResource(R.string.plan_active_pro_label),
+                            highlighted = true,
+                            modifier = Modifier.testTag("plan_active_badge"),
                         )
                     }
+
+                    DawnRideSecondaryButton(
+                        text = stringResource(R.string.action_offline_maps),
+                        onClick = onOpenOfflineMaps,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("plan_offline_maps_button"),
+                    )
                 }
             }
         }
@@ -269,27 +242,27 @@ private fun PlanColumnCard(
     title: String,
     priceLabel: String,
     isCurrent: Boolean,
-    showSunriseBand: Boolean,
+    isProCard: Boolean,
     rows: List<Pair<String, String>>,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = PrimaryCardShape,
+        color = SurfaceGraphite,
         border = BorderStroke(
-            width = if (showSunriseBand) 1.5.dp else 1.dp,
-            color = if (showSunriseBand) PlumSmoke else MaterialTheme.colorScheme.outlineVariant,
+            width = if (isProCard) 1.5.dp else 1.dp,
+            color = if (isProCard) AccentCrimson else BorderHairline,
         ),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            if (showSunriseBand) {
-                // Decorative sunrise gradient band on Pro column only (no text on top, Section 7.9)
+            if (isProCard) {
+                // Clean AccentCrimson top strip (#FA3E32)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(10.dp)
-                        .background(Brush.verticalGradient(colorStops = SunriseBandStops)),
+                        .height(4.dp)
+                        .background(AccentCrimson),
                 )
             }
 
@@ -307,46 +280,39 @@ private fun PlanColumnCard(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = TextPrimary,
                     )
                     if (isCurrent) {
-                        Surface(
-                            shape = StatusBadgeShape,
-                            color = MaterialTheme.colorScheme.surface,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.plan_current_badge),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            )
-                        }
+                        DawnRideBadge(
+                            text = stringResource(R.string.plan_current_badge),
+                            highlighted = isProCard,
+                        )
                     }
                 }
 
                 Text(
                     text = priceLabel,
-                    style = MaterialTheme.typography.titleMedium.withTabularFigures(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleSmall.withTabularFigures(),
+                    color = if (isProCard) AccentCrimson else TextSecondary,
                 )
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                HorizontalDivider(color = BorderHairline)
 
                 rows.forEachIndexed { index, (capability, value) ->
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = capability,
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = TextSecondary,
                         )
                         Text(
                             text = value,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = TextPrimary,
                         )
                     }
                     if (index < rows.lastIndex) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        HorizontalDivider(color = BorderHairline)
                     }
                 }
             }

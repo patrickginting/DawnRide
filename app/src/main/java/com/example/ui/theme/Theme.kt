@@ -8,33 +8,32 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-// Single fixed dark color scheme, no dynamic color (Blueprint Section 7.5 & D-04/D-18)
-val SunriseColorScheme = darkColorScheme(
-    primary = SoftCrimson,
-    onPrimary = MidnightLapis,
-    secondary = DuskIndigo,
-    onSecondary = IvoryMist,
-    tertiary = PlumSmoke,
-    onTertiary = MidnightLapis,
-    background = MidnightLapis,
-    onBackground = IvoryMist,
-    surface = MidnightLapis,
-    onSurface = IvoryMist,
-    surfaceContainer = DuskIndigo,
-    surfaceContainerLow = DuskIndigo,
-    surfaceContainerHigh = DuskIndigo,
-    surfaceContainerHighest = DuskIndigo,
-    surfaceContainerLowest = MidnightLapis,
-    surfaceVariant = DuskIndigo,
-    onSurfaceVariant = IvoryMistSecondary,
-    outline = SkyHaze,
-    outlineVariant = WaterSilkHairline,
-    error = PlumBloomErr,
-    onError = MidnightLapis,
+val DawnRideColorScheme = darkColorScheme(
+    primary = AccentCrimson,
+    onPrimary = TextPrimary,
+    secondary = SurfaceElevated,
+    onSecondary = TextPrimary,
+    tertiary = MapExplored,
+    onTertiary = BackgroundObsidian,
+    background = BackgroundObsidian,
+    onBackground = TextPrimary,
+    surface = SurfaceGraphite,
+    onSurface = TextPrimary,
+    surfaceContainer = SurfaceElevated,
+    surfaceContainerLow = SurfaceGraphite,
+    surfaceContainerHigh = SurfaceElevated,
+    surfaceContainerHighest = SurfaceElevated,
+    surfaceContainerLowest = BackgroundObsidian,
+    surfaceVariant = SurfaceElevated,
+    onSurfaceVariant = TextSecondary,
+    outline = TextSecondary,
+    outlineVariant = BorderHairline,
+    error = ErrorCoral,
+    onError = TextPrimary,
 )
 
 @Composable
-fun SunriseTheme(
+fun DawnRideTheme(
     content: @Composable () -> Unit,
 ) {
     val view = LocalView.current
@@ -43,7 +42,6 @@ fun SunriseTheme(
             val window = (view.context as? Activity)?.window
             if (window != null) {
                 val controller = WindowCompat.getInsetsController(window, view)
-                // Keep system bar icons light on the dark Midnight Lapis surface
                 controller.isAppearanceLightStatusBars = false
                 controller.isAppearanceLightNavigationBars = false
             }
@@ -51,9 +49,16 @@ fun SunriseTheme(
     }
 
     MaterialTheme(
-        colorScheme = SunriseColorScheme,
-        shapes = SunriseShapes,
+        colorScheme = DawnRideColorScheme,
+        shapes = DawnRideShapes,
         typography = SunriseTypography,
         content = content,
     )
+}
+
+@Composable
+fun SunriseTheme(
+    content: @Composable () -> Unit,
+) {
+    DawnRideTheme(content = content)
 }

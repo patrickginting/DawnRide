@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="midnight_lapis">#2B3349</color>
-    <color name="dusk_indigo">#405371</color>
-    <color name="soft_crimson">#FD7256</color>
+    <color name="background_obsidian">#0F1013</color>
+    <color name="surface_graphite">#17181D</color>
+    <color name="accent_crimson">#FA3E32</color>
 </resources>

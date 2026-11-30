@@ -18,10 +18,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -30,15 +28,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -49,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -61,9 +56,22 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.DawnRideApplication
 import com.example.R
+import com.example.ui.components.DawnRideCard
+import com.example.ui.components.DawnRideEmptyState
+import com.example.ui.components.DawnRideLoadingSkeleton
+import com.example.ui.components.DawnRidePrimaryButton
+import com.example.ui.components.DawnRideSecondaryButton
 import com.example.ui.components.ivoryFocusRing
 import com.example.ui.components.rememberReducedMotion
-import com.example.ui.components.sunriseRim
+import com.example.ui.theme.AccentCrimson
+import com.example.ui.theme.BackgroundObsidian
+import com.example.ui.theme.BorderHairline
+import com.example.ui.theme.ErrorCoral
+import com.example.ui.theme.NestedCardShape
+import com.example.ui.theme.PrimaryActionButtonShape
+import com.example.ui.theme.SurfaceGraphite
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.withTabularFigures
 import java.text.DateFormat
 import java.util.Date
@@ -92,7 +100,7 @@ fun OpenMapWizardScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(BackgroundObsidian)
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         Column(
@@ -116,24 +124,23 @@ fun OpenMapWizardScreen(
                     },
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .ivoryFocusRing(MaterialTheme.shapes.small)
+                        .ivoryFocusRing(PrimaryActionButtonShape)
                         .testTag("wizard_back_button"),
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.action_back),
-                        tint = MaterialTheme.colorScheme.onBackground,
+                        tint = TextPrimary,
                     )
                 }
                 Text(
                     text = stringResource(R.string.screen_title_open_map_wizard),
                     style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = TextPrimary,
                     modifier = Modifier.semantics { heading() },
                 )
             }
 
-            // Step indicator for Route -> Hints -> Price (Blueprint Section 6.5 & 8.3)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -201,22 +208,14 @@ private fun StepChip(
 ) {
     Surface(
         modifier = modifier.semantics { selected = active },
-        shape = MaterialTheme.shapes.small,
-        color = if (active) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        },
-        border = if (active) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = PrimaryActionButtonShape,
+        color = if (active) AccentCrimson else SurfaceGraphite,
+        border = if (active) null else BorderStroke(1.dp, BorderHairline),
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = if (active) {
-                MaterialTheme.colorScheme.onPrimary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
+            color = if (active) TextPrimary else TextSecondary,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
         )
     }
@@ -235,43 +234,9 @@ private fun RouteStepContent(
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (uiState.isLoadingRides) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        strokeWidth = 2.dp,
-                    )
-                    Text(
-                        text = "Loading recorded rides",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
+            DawnRideLoadingSkeleton(itemCount = 2)
         } else if (uiState.availableRides.isEmpty()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Text(
-                    text = stringResource(R.string.wizard_empty_rides),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(20.dp),
-                )
-            }
+            DawnRideEmptyState(message = stringResource(R.string.wizard_empty_rides))
         } else {
             OutlinedTextField(
                 value = uiState.titleInput,
@@ -282,66 +247,52 @@ private fun RouteStepContent(
                 },
                 isError = uiState.stepValidationError != null && uiState.titleInput.isBlank(),
                 singleLine = true,
-                shape = MaterialTheme.shapes.small,
+                shape = PrimaryActionButtonShape,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.onBackground,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                    errorBorderColor = MaterialTheme.colorScheme.error,
-                    focusedLabelColor = MaterialTheme.colorScheme.onBackground,
-                    unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    focusedTextColor = MaterialTheme.colorScheme.onBackground,
-                    unfocusedTextColor = MaterialTheme.colorScheme.onBackground,
-                    cursorColor = MaterialTheme.colorScheme.primary,
+                    focusedBorderColor = TextPrimary,
+                    unfocusedBorderColor = BorderHairline,
+                    errorBorderColor = ErrorCoral,
+                    focusedLabelColor = TextPrimary,
+                    unfocusedLabelColor = TextSecondary,
+                    focusedTextColor = TextPrimary,
+                    unfocusedTextColor = TextPrimary,
+                    cursorColor = AccentCrimson,
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .ivoryFocusRing(MaterialTheme.shapes.small)
+                    .ivoryFocusRing(PrimaryActionButtonShape)
                     .testTag("wizard_title_input"),
             )
 
             Text(
                 text = "Select recorded ride",
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = TextPrimary,
             )
 
             uiState.availableRides.forEach { rideWithPoints ->
                 val ride = rideWithPoints.ride
                 val selected = ride.id == uiState.selectedRideId
-                val cardShape = MaterialTheme.shapes.medium
-                Surface(
+                DawnRideCard(
+                    nested = true,
+                    borderColor = if (selected) AccentCrimson else BorderHairline,
+                    borderWidth = if (selected) 1.5.dp else 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .ivoryFocusRing(cardShape)
+                        .clip(NestedCardShape)
                         .clickable { onSelectRide(ride.id) }
                         .testTag("wizard_ride_option_${ride.id}"),
-                    shape = cardShape,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(
-                        width = if (selected) 2.dp else 1.dp,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                    ),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = dateFormatter.format(Date(ride.startedAtMillis)),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "${ride.vehicleName} (${rideWithPoints.points.size} points)",
-                            style = MaterialTheme.typography.bodyMedium.withTabularFigures(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    Text(
+                        text = dateFormatter.format(Date(ride.startedAtMillis)),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary,
+                    )
+                    Text(
+                        text = "${ride.vehicleName} (${rideWithPoints.points.size} points)",
+                        style = MaterialTheme.typography.bodyMedium.withTabularFigures(),
+                        color = TextSecondary,
+                    )
                 }
             }
 
@@ -349,22 +300,13 @@ private fun RouteStepContent(
                 ValidationErrorBanner(message = uiState.stepValidationError)
             }
 
-            Button(
+            DawnRidePrimaryButton(
+                text = stringResource(R.string.wizard_next),
                 onClick = onNext,
-                shape = MaterialTheme.shapes.small,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .minimumInteractiveComponentSize()
-                    .height(48.dp)
-                    .ivoryFocusRing(MaterialTheme.shapes.small)
                     .testTag("wizard_route_next_button"),
-            ) {
-                Text(text = stringResource(R.string.wizard_next))
-            }
+            )
         }
     }
 }
@@ -399,7 +341,7 @@ private fun HintsStepContent(
             Text(
                 text = "Route checkpoint for hint",
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = TextPrimary,
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -417,14 +359,19 @@ private fun HintsStepContent(
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            labelColor = MaterialTheme.colorScheme.onSurface,
+                            selectedContainerColor = AccentCrimson,
+                            selectedLabelColor = TextPrimary,
+                            containerColor = SurfaceGraphite,
+                            labelColor = TextSecondary,
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            borderColor = BorderHairline,
+                            selectedBorderColor = AccentCrimson,
                         ),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .ivoryFocusRing(MaterialTheme.shapes.small)
                             .testTag("wizard_checkpoint_$idx"),
                     )
                 }
@@ -439,49 +386,35 @@ private fun HintsStepContent(
                 Text(text = stringResource(R.string.wizard_hint_example))
             },
             isError = uiState.stepValidationError != null && uiState.addedHints.isEmpty(),
-            shape = MaterialTheme.shapes.small,
+            shape = PrimaryActionButtonShape,
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.onBackground,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                errorBorderColor = MaterialTheme.colorScheme.error,
-                focusedLabelColor = MaterialTheme.colorScheme.onBackground,
-                unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                focusedTextColor = MaterialTheme.colorScheme.onBackground,
-                unfocusedTextColor = MaterialTheme.colorScheme.onBackground,
-                cursorColor = MaterialTheme.colorScheme.primary,
+                focusedBorderColor = TextPrimary,
+                unfocusedBorderColor = BorderHairline,
+                errorBorderColor = ErrorCoral,
+                focusedLabelColor = TextPrimary,
+                unfocusedLabelColor = TextSecondary,
+                focusedTextColor = TextPrimary,
+                unfocusedTextColor = TextPrimary,
+                cursorColor = AccentCrimson,
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .ivoryFocusRing(MaterialTheme.shapes.small)
+                .ivoryFocusRing(PrimaryActionButtonShape)
                 .testTag("wizard_hint_input"),
         )
 
-        OutlinedButton(
+        DawnRideSecondaryButton(
+            text = stringResource(R.string.wizard_add_hint),
             onClick = onAddHint,
-            shape = MaterialTheme.shapes.small,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier
                 .fillMaxWidth()
-                .minimumInteractiveComponentSize()
-                .height(48.dp)
-                .ivoryFocusRing(MaterialTheme.shapes.small)
                 .testTag("wizard_add_hint_button"),
-        ) {
-            Text(
-                text = stringResource(R.string.wizard_add_hint),
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-        }
+        )
 
         uiState.addedHints.forEach { hint ->
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
+            DawnRideCard(nested = true, modifier = Modifier.fillMaxWidth()) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -492,25 +425,25 @@ private fun HintsStepContent(
                         Text(
                             text = hint.checkpointLabel,
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = TextSecondary,
                         )
                         Text(
                             text = hint.hintText,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = TextPrimary,
                         )
                     }
                     IconButton(
                         onClick = { onRemoveHint(hint.localId) },
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .ivoryFocusRing(MaterialTheme.shapes.small)
+                            .ivoryFocusRing(PrimaryActionButtonShape)
                             .testTag("wizard_remove_hint_${hint.localId}"),
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
                             contentDescription = "Remove hint",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = TextSecondary,
                         )
                     }
                 }
@@ -525,38 +458,20 @@ private fun HintsStepContent(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OutlinedButton(
+            DawnRideSecondaryButton(
+                text = stringResource(R.string.wizard_previous),
                 onClick = onPrevious,
-                shape = MaterialTheme.shapes.small,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier
                     .weight(1f)
-                    .minimumInteractiveComponentSize()
-                    .height(48.dp)
-                    .ivoryFocusRing(MaterialTheme.shapes.small)
                     .testTag("wizard_hints_back_button"),
-            ) {
-                Text(
-                    text = stringResource(R.string.wizard_previous),
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-            Button(
+            )
+            DawnRidePrimaryButton(
+                text = stringResource(R.string.wizard_next),
                 onClick = onNext,
-                shape = MaterialTheme.shapes.small,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
                 modifier = Modifier
                     .weight(1f)
-                    .minimumInteractiveComponentSize()
-                    .height(48.dp)
-                    .ivoryFocusRing(MaterialTheme.shapes.small)
                     .testTag("wizard_hints_next_button"),
-            ) {
-                Text(text = stringResource(R.string.wizard_next))
-            }
+            )
         }
     }
 }
@@ -579,44 +494,34 @@ private fun PriceStepContent(
             isError = uiState.stepValidationError != null,
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            shape = MaterialTheme.shapes.small,
+            shape = PrimaryActionButtonShape,
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.onBackground,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                errorBorderColor = MaterialTheme.colorScheme.error,
-                focusedLabelColor = MaterialTheme.colorScheme.onBackground,
-                unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                focusedTextColor = MaterialTheme.colorScheme.onBackground,
-                unfocusedTextColor = MaterialTheme.colorScheme.onBackground,
-                cursorColor = MaterialTheme.colorScheme.primary,
+                focusedBorderColor = TextPrimary,
+                unfocusedBorderColor = BorderHairline,
+                errorBorderColor = ErrorCoral,
+                focusedLabelColor = TextPrimary,
+                unfocusedLabelColor = TextSecondary,
+                focusedTextColor = TextPrimary,
+                unfocusedTextColor = TextPrimary,
+                cursorColor = AccentCrimson,
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .ivoryFocusRing(MaterialTheme.shapes.small)
+                .ivoryFocusRing(PrimaryActionButtonShape)
                 .testTag("wizard_price_input"),
         )
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.wizard_tax_preview),
-                    style = MaterialTheme.typography.bodyMedium.withTabularFigures(),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = "Buyers pay your price plus the app tax.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        DawnRideCard(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = stringResource(R.string.wizard_tax_preview),
+                style = MaterialTheme.typography.bodyMedium.withTabularFigures(),
+                color = TextPrimary,
+            )
+            Text(
+                text = "Buyers pay your price plus the app tax.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary,
+            )
         }
 
         if (uiState.stepValidationError != null) {
@@ -630,56 +535,22 @@ private fun PriceStepContent(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OutlinedButton(
+            DawnRideSecondaryButton(
+                text = stringResource(R.string.wizard_previous),
                 onClick = onPrevious,
                 enabled = !uiState.isPublishing,
-                shape = MaterialTheme.shapes.small,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier
                     .weight(1f)
-                    .minimumInteractiveComponentSize()
-                    .height(48.dp)
-                    .ivoryFocusRing(MaterialTheme.shapes.small)
                     .testTag("wizard_price_back_button"),
-            ) {
-                Text(
-                    text = stringResource(R.string.wizard_previous),
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-
-            // Single rimmed primary publish button on S5 (Blueprint Section 8.3 & D-09)
-            val shape = MaterialTheme.shapes.small
-            Button(
+            )
+            DawnRidePrimaryButton(
+                text = stringResource(R.string.action_publish_open_map),
                 onClick = onPublish,
-                enabled = !uiState.isPublishing,
-                shape = shape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
+                isLoading = uiState.isPublishing,
                 modifier = Modifier
                     .weight(1.4f)
-                    .minimumInteractiveComponentSize()
-                    .height(48.dp)
-                    .sunriseRim(shape)
-                    .ivoryFocusRing(shape)
                     .testTag("wizard_publish_button"),
-            ) {
-                if (uiState.isPublishing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier
-                            .padding(end = 8.dp)
-                            .size(18.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.dp,
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.action_publish_open_map),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
+            )
         }
     }
 }
@@ -688,14 +559,14 @@ private fun PriceStepContent(
 private fun ValidationErrorBanner(message: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+        shape = NestedCardShape,
+        color = BackgroundObsidian,
+        border = BorderStroke(1.dp, ErrorCoral),
     ) {
         Text(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
+            color = ErrorCoral,
             modifier = Modifier.padding(12.dp),
         )
     }

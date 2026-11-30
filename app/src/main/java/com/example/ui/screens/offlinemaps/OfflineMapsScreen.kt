@@ -1,6 +1,5 @@
 package com.example.ui.screens.offlinemaps
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,21 +19,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -43,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -55,10 +50,23 @@ import com.example.DawnRideApplication
 import com.example.R
 import com.example.data.local.entity.OfflineMapRegionEntity
 import com.example.data.local.entity.OfflineRegionStatus
-import com.example.data.local.entity.PlanTier
+import com.example.ui.components.DawnRideCard
+import com.example.ui.components.DawnRideEmptyState
+import com.example.ui.components.DawnRideErrorState
+import com.example.ui.components.DawnRideLoadingSkeleton
+import com.example.ui.components.DawnRidePrimaryButton
+import com.example.ui.components.DawnRideSecondaryButton
 import com.example.ui.components.ivoryFocusRing
-import com.example.ui.components.sunriseRim
+import com.example.ui.theme.AccentCrimson
+import com.example.ui.theme.BackgroundObsidian
+import com.example.ui.theme.BorderHairline
+import com.example.ui.theme.ErrorCoral
+import com.example.ui.theme.PrimaryActionButtonShape
 import com.example.ui.theme.StatusBadgeShape
+import com.example.ui.theme.SurfaceElevated
+import com.example.ui.theme.SurfaceGraphite
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.withTabularFigures
 
 @Composable
@@ -93,14 +101,14 @@ fun OfflineMapsScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = BackgroundObsidian,
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
                 Snackbar(
                     snackbarData = data,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    containerColor = SurfaceElevated,
+                    contentColor = TextPrimary,
                 )
             }
         },
@@ -126,25 +134,25 @@ fun OfflineMapsScreen(
                         onClick = onBack,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .ivoryFocusRing(MaterialTheme.shapes.small)
+                            .ivoryFocusRing(PrimaryActionButtonShape)
                             .testTag("offline_back_button"),
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.action_back),
-                            tint = MaterialTheme.colorScheme.onBackground,
+                            tint = TextPrimary,
                         )
                     }
                     Icon(
                         imageVector = Icons.Outlined.CloudDownload,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = AccentCrimson,
                         modifier = Modifier.size(24.dp),
                     )
                     Text(
                         text = stringResource(R.string.screen_title_offline_maps),
                         style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = TextPrimary,
                         modifier = Modifier.semantics { heading() },
                     )
                 }
@@ -152,47 +160,27 @@ fun OfflineMapsScreen(
                 Text(
                     text = stringResource(R.string.offline_pro_description),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = TextSecondary,
                 )
 
-                if (uiState.planTier == PlanTier.FREE) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Text(
-                                text = "Pro feature. Upgrade to Pro to download local vector regions.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            val shape = MaterialTheme.shapes.small
-                            Button(
-                                onClick = onUpgradeToPro,
-                                shape = shape,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .minimumInteractiveComponentSize()
-                                    .height(48.dp)
-                                    .sunriseRim(shape)
-                                    .ivoryFocusRing(shape)
-                                    .testTag("offline_upgrade_button"),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.action_upgrade_to_pro),
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                            }
-                        }
+                if (!uiState.canDownloadOfflineMaps) {
+                    DawnRideCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = if (uiState.isDowngradedFromPro) {
+                                "Paket PRO berakhir. Unduhan area baru dikunci sampai PRO aktif kembali."
+                            } else {
+                                "Fitur PRO. Upgrade ke PRO untuk mengunduh peta vektor area lokal."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextPrimary,
+                        )
+                        DawnRidePrimaryButton(
+                            text = stringResource(R.string.action_upgrade_to_pro),
+                            onClick = onUpgradeToPro,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("offline_upgrade_button"),
+                        )
                     }
                 } else {
                     OutlinedTextField(
@@ -201,131 +189,66 @@ fun OfflineMapsScreen(
                         label = { Text(text = stringResource(R.string.offline_region_name_label)) },
                         isError = uiState.inputError != null,
                         supportingText = uiState.inputError?.let { err ->
-                            { Text(text = err, color = MaterialTheme.colorScheme.error) }
+                            { Text(text = err, color = ErrorCoral) }
                         },
                         singleLine = true,
-                        shape = MaterialTheme.shapes.small,
+                        shape = PrimaryActionButtonShape,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.onBackground,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                            errorBorderColor = MaterialTheme.colorScheme.error,
-                            focusedLabelColor = MaterialTheme.colorScheme.onBackground,
-                            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            focusedTextColor = MaterialTheme.colorScheme.onBackground,
-                            unfocusedTextColor = MaterialTheme.colorScheme.onBackground,
-                            cursorColor = MaterialTheme.colorScheme.primary,
+                            focusedBorderColor = TextPrimary,
+                            unfocusedBorderColor = BorderHairline,
+                            errorBorderColor = ErrorCoral,
+                            focusedLabelColor = TextPrimary,
+                            unfocusedLabelColor = TextSecondary,
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary,
+                            cursorColor = AccentCrimson,
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .ivoryFocusRing(MaterialTheme.shapes.small)
+                            .ivoryFocusRing(PrimaryActionButtonShape)
                             .testTag("offline_region_name_input"),
                     )
 
-                    // Plain download button per Section 8.3 (LinearProgressIndicator carries rim)
-                    Button(
+                    DawnRidePrimaryButton(
+                        text = stringResource(R.string.action_download_offline_map),
                         onClick = viewModel::startDownloadNewRegion,
-                        enabled = !uiState.isPreparingDownload,
-                        shape = MaterialTheme.shapes.small,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
+                        isLoading = uiState.isPreparingDownload,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .minimumInteractiveComponentSize()
-                            .height(48.dp)
-                            .ivoryFocusRing(MaterialTheme.shapes.small)
                             .testTag("offline_download_button"),
-                    ) {
-                        if (uiState.isPreparingDownload) {
-                            CircularProgressIndicator(
-                                modifier = Modifier
-                                    .padding(end = 8.dp)
-                                    .size(18.dp),
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                strokeWidth = 2.dp,
-                            )
+                    )
+                }
+
+                when (val content = uiState.contentState) {
+                    is OfflineMapsContentState.Loading -> DawnRideLoadingSkeleton(itemCount = 2)
+
+                    is OfflineMapsContentState.Empty -> {
+                        if (uiState.canDownloadOfflineMaps) {
+                            DawnRideEmptyState(message = stringResource(R.string.empty_offline_maps))
                         }
-                        Text(
-                            text = stringResource(R.string.action_download_offline_map),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
                     }
 
-                    when (val content = uiState.contentState) {
-                        is OfflineMapsContentState.Loading -> {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.medium,
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        strokeWidth = 2.dp,
-                                    )
-                                    Text(
-                                        text = "Loading offline regions",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
-                        }
+                    is OfflineMapsContentState.Error -> DawnRideErrorState(
+                        message = content.message,
+                        onRetry = viewModel::retryLoad,
+                        retryTestTag = "offline_retry_load_button",
+                    )
 
-                        is OfflineMapsContentState.Empty -> {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.medium,
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.empty_offline_maps),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(20.dp),
+                    is OfflineMapsContentState.Ready -> {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            items(
+                                items = content.regions,
+                                key = { it.id },
+                            ) { region ->
+                                OfflineRegionCard(
+                                    region = region,
+                                    canRetry = uiState.canDownloadOfflineMaps,
+                                    onRetry = { viewModel.retryRegionDownload(region) },
                                 )
-                            }
-                        }
-
-                        is OfflineMapsContentState.Error -> {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.medium,
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                            ) {
-                                Text(
-                                    text = content.message,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(16.dp),
-                                )
-                            }
-                        }
-
-                        is OfflineMapsContentState.Ready -> {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(bottom = 24.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                items(
-                                    items = content.regions,
-                                    key = { it.id },
-                                ) { region ->
-                                    OfflineRegionCard(
-                                        region = region,
-                                        onRetry = { viewModel.retryRegionDownload(region) },
-                                    )
-                                }
                             }
                         }
                     }
@@ -338,94 +261,71 @@ fun OfflineMapsScreen(
 @Composable
 private fun OfflineRegionCard(
     region: OfflineMapRegionEntity,
+    canRetry: Boolean,
     onRetry: () -> Unit,
 ) {
-    Surface(
+    DawnRideCard(
+        borderColor = if (region.status == OfflineRegionStatus.FAILED) ErrorCoral else BorderHairline,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("offline_region_${region.id}"),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (region.status == OfflineRegionStatus.FAILED) {
-                MaterialTheme.colorScheme.error
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            },
-        ),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = region.regionName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+            Text(
+                text = region.regionName,
+                style = MaterialTheme.typography.titleMedium,
+                color = TextPrimary,
+            )
 
-                val statusText = when (region.status) {
-                    OfflineRegionStatus.DOWNLOADED -> stringResource(R.string.offline_status_downloaded)
-                    OfflineRegionStatus.DOWNLOADING ->
-                        "${stringResource(R.string.offline_status_downloading)} ${region.progressPercent}%"
-                    OfflineRegionStatus.FAILED -> stringResource(R.string.offline_status_failed)
-                    OfflineRegionStatus.NOT_DOWNLOADED ->
-                        stringResource(R.string.offline_status_not_downloaded)
-                }
-                Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.labelMedium.withTabularFigures(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            val statusText = when (region.status) {
+                OfflineRegionStatus.DOWNLOADED -> stringResource(R.string.offline_status_downloaded)
+                OfflineRegionStatus.DOWNLOADING ->
+                    "${stringResource(R.string.offline_status_downloading)} ${region.progressPercent}%"
+                OfflineRegionStatus.FAILED -> stringResource(R.string.offline_status_failed)
+                OfflineRegionStatus.NOT_DOWNLOADED ->
+                    stringResource(R.string.offline_status_not_downloaded)
             }
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.labelMedium.withTabularFigures(),
+                color = TextSecondary,
+            )
+        }
 
-            if (region.status == OfflineRegionStatus.DOWNLOADING) {
-                // Rimmed progress bar per Blueprint Section 8.3
-                val progressShape = StatusBadgeShape
-                if (region.progressPercent > 0) {
-                    LinearProgressIndicator(
-                        progress = { region.progressPercent / 100f },
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .sunriseRim(progressShape, width = 1.dp),
-                    )
-                } else {
-                    LinearProgressIndicator(
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .sunriseRim(progressShape, width = 1.dp),
-                    )
-                }
-            }
-
-            if (region.status == OfflineRegionStatus.FAILED) {
-                OutlinedButton(
-                    onClick = onRetry,
-                    shape = MaterialTheme.shapes.small,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+        if (region.status == OfflineRegionStatus.DOWNLOADING) {
+            if (region.progressPercent > 0) {
+                LinearProgressIndicator(
+                    progress = { region.progressPercent / 100f },
+                    color = AccentCrimson,
+                    trackColor = SurfaceGraphite,
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .ivoryFocusRing(MaterialTheme.shapes.small)
-                        .testTag("offline_retry_${region.id}"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.offline_retry_download),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(StatusBadgeShape),
+                )
+            } else {
+                LinearProgressIndicator(
+                    color = AccentCrimson,
+                    trackColor = SurfaceGraphite,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(StatusBadgeShape),
+                )
             }
+        }
+
+        if (region.status == OfflineRegionStatus.FAILED && canRetry) {
+            DawnRideSecondaryButton(
+                text = stringResource(R.string.offline_retry_download),
+                onClick = onRetry,
+                borderColor = ErrorCoral,
+                modifier = Modifier.testTag("offline_retry_${region.id}"),
+            )
         }
     }
 }

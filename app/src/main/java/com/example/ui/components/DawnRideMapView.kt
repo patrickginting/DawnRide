@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -12,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -20,16 +23,16 @@ import com.example.data.local.entity.PlanTier
 import com.example.data.local.entity.RideWithPoints
 import com.example.data.local.entity.RouteHintEntity
 import com.example.data.local.entity.TrackPointEntity
-import com.example.ui.theme.IvoryMist
+import com.example.ui.theme.BackgroundObsidian
 import com.example.ui.theme.MapColors
-import com.example.ui.theme.MidnightLapis
-import com.example.ui.theme.PlumBloom
+import com.example.ui.theme.TextPrimary
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
@@ -63,67 +66,105 @@ fun DawnRideMapView(
     focusedRide: RideWithPoints? = null,
     hints: List<RouteHintEntity> = emptyList(),
     centerRequestKey: Int = 0,
+    interactive: Boolean = true,
     onMapLoadFailed: () -> Unit = {},
     onMapLoaded: () -> Unit = {},
     onHintClick: (RouteHintEntity) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val isInspection = LocalInspectionMode.current
+
+    val mapLibreAvailable = remember(context, isInspection) {
+        if (isInspection) {
+            false
+        } else {
+            try {
+                MapLibre.getInstance(context.applicationContext)
+                true
+            } catch (_: UnsatisfiedLinkError) {
+                false
+            } catch (_: NoClassDefFoundError) {
+                false
+            } catch (_: Throwable) {
+                false
+            }
+        }
+    }
+
+    if (!mapLibreAvailable) {
+        Box(modifier = modifier.background(BackgroundObsidian))
+        return
+    }
+
     val lifecycleOwner = LocalLifecycleOwner.current
     val latestOnMapLoadFailed by rememberUpdatedState(onMapLoadFailed)
     val latestOnMapLoaded by rememberUpdatedState(onMapLoaded)
     val latestOnHintClick by rememberUpdatedState(onHintClick)
     val latestHints by rememberUpdatedState(hints)
-
-    remember(context) {
-        MapLibre.getInstance(context.applicationContext)
-    }
+    val latestInteractive by rememberUpdatedState(interactive)
 
     val mapView = remember {
-        MapView(context).apply {
+        val options = MapLibreMapOptions.createFromAttributes(context, null)
+            .textureMode(true)
+        MapView(context, options).apply {
             onCreate(null)
         }
     }
 
     var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
     var loadedStyle by remember { mutableStateOf<Style?>(null) }
+    var appliedStyleKey by remember { mutableStateOf<String?>(null) }
+    var isDestroyed by remember { mutableStateOf(false) }
 
     val fallbackStyleJson = remember {
-        val bgHex = MidnightLapis.toHexRgb()
+        val bgHex = BackgroundObsidian.toHexRgb()
         """{"version":8,"name":"DawnRideOfflineFallback","sources":{},"layers":[{"id":"dawnride-bg","type":"background","paint":{"background-color":"$bgHex"}}]}"""
     }
 
     DisposableEffect(lifecycleOwner, mapView) {
         val observer = LifecycleEventObserver { _, event ->
+            if (isDestroyed) return@LifecycleEventObserver
             when (event) {
                 Lifecycle.Event.ON_START -> mapView.onStart()
                 Lifecycle.Event.ON_RESUME -> mapView.onResume()
                 Lifecycle.Event.ON_PAUSE -> mapView.onPause()
                 Lifecycle.Event.ON_STOP -> mapView.onStop()
-                Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
                 else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            mapView.onDestroy()
+            if (!isDestroyed) {
+                isDestroyed = true
+                mapView.onPause()
+                mapView.onStop()
+                mapView.onDestroy()
+            }
         }
     }
 
     DisposableEffect(mapView) {
         val failListener = MapView.OnDidFailLoadingMapListener {
+            if (isDestroyed || appliedStyleKey != "online") return@OnDidFailLoadingMapListener
+            appliedStyleKey = "fallback"
+            loadedStyle = null
             latestOnMapLoadFailed()
             mapLibreMap?.setStyle(Style.Builder().fromJson(fallbackStyleJson)) { style ->
-                ensureRouteLayers(style)
-                loadedStyle = style
+                if (!isDestroyed) {
+                    ensureRouteLayers(style)
+                    loadedStyle = style
+                }
             }
         }
         mapView.addOnDidFailLoadingMapListener(failListener)
         mapView.getMapAsync { map ->
+            if (isDestroyed) return@getMapAsync
             mapLibreMap = map
             map.uiSettings.isAttributionEnabled = false
             map.uiSettings.isLogoEnabled = false
+            map.uiSettings.setAllGesturesEnabled(latestInteractive)
             map.cameraPosition = CameraPosition.Builder()
                 .target(LatLng(-6.9175, 107.6191))
                 .zoom(13.0)
@@ -131,7 +172,7 @@ fun DawnRideMapView(
 
             map.addOnMapClickListener { latLng ->
                 val currentHints = latestHints
-                if (currentHints.isEmpty()) return@addOnMapClickListener false
+                if (!latestInteractive || currentHints.isEmpty()) return@addOnMapClickListener false
                 val screenPoint = map.projection.toScreenLocation(latLng)
                 val features = map.queryRenderedFeatures(screenPoint, HINTS_LAYER_ID)
                 val clickedId = features.firstOrNull()?.getNumberProperty("hintId")?.toLong()
@@ -143,40 +184,36 @@ fun DawnRideMapView(
                     false
                 }
             }
-
-            val useFallbackStyle = isOffline && !hasOfflineMap
-            val styleBuilder = if (useFallbackStyle) {
-                Style.Builder().fromJson(fallbackStyleJson)
-            } else {
-                Style.Builder().fromUri(ONLINE_STYLE_URI)
-            }
-            map.setStyle(styleBuilder) { style ->
-                ensureRouteLayers(style)
-                loadedStyle = style
-                if (!useFallbackStyle) {
-                    latestOnMapLoaded()
-                }
-            }
         }
         onDispose {
             mapView.removeOnDidFailLoadingMapListener(failListener)
         }
     }
 
-    // Reload style when connectivity or downloaded offline map availability changes
-    LaunchedEffect(isOffline, hasOfflineMap, mapLibreMap) {
+    LaunchedEffect(mapLibreMap, interactive) {
+        mapLibreMap?.uiSettings?.setAllGesturesEnabled(interactive)
+    }
+
+    // Single idempotent style loader when map initializes or connectivity/offline-region state changes
+    LaunchedEffect(mapLibreMap, isOffline, hasOfflineMap) {
         val map = mapLibreMap ?: return@LaunchedEffect
-        val useFallbackStyle = isOffline && !hasOfflineMap
-        val builder = if (useFallbackStyle) {
+        val desiredStyleKey = if (isOffline && !hasOfflineMap) "fallback" else "online"
+        if (appliedStyleKey == desiredStyleKey) return@LaunchedEffect
+
+        appliedStyleKey = desiredStyleKey
+        loadedStyle = null
+        val builder = if (desiredStyleKey == "fallback") {
             Style.Builder().fromJson(fallbackStyleJson)
         } else {
             Style.Builder().fromUri(ONLINE_STYLE_URI)
         }
         map.setStyle(builder) { style ->
-            ensureRouteLayers(style)
-            loadedStyle = style
-            if (!useFallbackStyle) {
-                latestOnMapLoaded()
+            if (!isDestroyed) {
+                ensureRouteLayers(style)
+                loadedStyle = style
+                if (desiredStyleKey == "online") {
+                    latestOnMapLoaded()
+                }
             }
         }
     }
@@ -250,7 +287,7 @@ private fun ensureRouteLayers(style: Style) {
         style.addLayer(
             LineLayer(NEW_ROAD_LAYER_ID, NEW_ROAD_SOURCE_ID).withProperties(
                 PropertyFactory.lineColor(MapColors.NewRoad.toArgb()),
-                PropertyFactory.lineWidth(5.5f),
+                PropertyFactory.lineWidth(5.0f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             ),
@@ -263,9 +300,9 @@ private fun ensureRouteLayers(style: Style) {
     if (style.getLayer(HINTS_LAYER_ID) == null) {
         style.addLayer(
             CircleLayer(HINTS_LAYER_ID, HINTS_SOURCE_ID).withProperties(
-                PropertyFactory.circleColor(PlumBloom.toArgb()),
+                PropertyFactory.circleColor(MapColors.HintMarker.toArgb()),
                 PropertyFactory.circleRadius(7f),
-                PropertyFactory.circleStrokeColor(IvoryMist.toArgb()),
+                PropertyFactory.circleStrokeColor(TextPrimary.toArgb()),
                 PropertyFactory.circleStrokeWidth(2f),
             ),
         )
@@ -279,7 +316,7 @@ private fun ensureRouteLayers(style: Style) {
             CircleLayer(RIDER_LAYER_ID, RIDER_SOURCE_ID).withProperties(
                 PropertyFactory.circleColor(MapColors.NewRoad.toArgb()),
                 PropertyFactory.circleRadius(7.5f),
-                PropertyFactory.circleStrokeColor(IvoryMist.toArgb()),
+                PropertyFactory.circleStrokeColor(TextPrimary.toArgb()),
                 PropertyFactory.circleStrokeWidth(2.5f),
             ),
         )
@@ -293,6 +330,8 @@ private fun updateRouteSources(
     planTier: PlanTier,
     hints: List<RouteHintEntity>,
 ) {
+    if (!style.isFullyLoaded) return
+
     val exploredFeatures = mutableListOf<Feature>()
     val newRoadFeatures = mutableListOf<Feature>()
 
@@ -321,24 +360,28 @@ private fun updateRouteSources(
         )
     }
 
-    style.getSourceAs<GeoJsonSource>(EXPLORED_SOURCE_ID)
-        ?.setGeoJson(FeatureCollection.fromFeatures(exploredFeatures))
-    style.getSourceAs<GeoJsonSource>(NEW_ROAD_SOURCE_ID)
-        ?.setGeoJson(FeatureCollection.fromFeatures(newRoadFeatures))
+    try {
+        style.getSourceAs<GeoJsonSource>(EXPLORED_SOURCE_ID)
+            ?.setGeoJson(FeatureCollection.fromFeatures(exploredFeatures))
+        style.getSourceAs<GeoJsonSource>(NEW_ROAD_SOURCE_ID)
+            ?.setGeoJson(FeatureCollection.fromFeatures(newRoadFeatures))
 
-    val riderFeatures = livePoints.lastOrNull()?.let { last ->
-        listOf(Feature.fromGeometry(Point.fromLngLat(last.longitude, last.latitude)))
-    } ?: emptyList()
-    style.getSourceAs<GeoJsonSource>(RIDER_SOURCE_ID)
-        ?.setGeoJson(FeatureCollection.fromFeatures(riderFeatures))
+        val riderFeatures = livePoints.lastOrNull()?.let { last ->
+            listOf(Feature.fromGeometry(Point.fromLngLat(last.longitude, last.latitude)))
+        } ?: emptyList()
+        style.getSourceAs<GeoJsonSource>(RIDER_SOURCE_ID)
+            ?.setGeoJson(FeatureCollection.fromFeatures(riderFeatures))
 
-    val hintFeatures = hints.map { hint ->
-        Feature.fromGeometry(Point.fromLngLat(hint.longitude, hint.latitude)).apply {
-            addNumberProperty("hintId", hint.id)
+        val hintFeatures = hints.map { hint ->
+            Feature.fromGeometry(Point.fromLngLat(hint.longitude, hint.latitude)).apply {
+                addNumberProperty("hintId", hint.id)
+            }
         }
+        style.getSourceAs<GeoJsonSource>(HINTS_SOURCE_ID)
+            ?.setGeoJson(FeatureCollection.fromFeatures(hintFeatures))
+    } catch (_: IllegalStateException) {
+        // Style was invalidated or newer style is loading
     }
-    style.getSourceAs<GeoJsonSource>(HINTS_SOURCE_ID)
-        ?.setGeoJson(FeatureCollection.fromFeatures(hintFeatures))
 }
 
 private fun appendSegmentedFeatures(
@@ -358,7 +401,6 @@ private fun appendSegmentedFeatures(
         if (pt.isNewRoad == currentIsNew) {
             currentSegment.add(geoPt)
         } else {
-            // Connect boundary smoothly by including transition vertex
             currentSegment.add(geoPt)
             emitLineFeature(currentSegment, currentIsNew, exploredColorHex, exploredOut, newRoadOut)
             currentIsNew = pt.isNewRoad

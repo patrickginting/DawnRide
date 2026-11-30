@@ -10,38 +10,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.ui.theme.IvoryMist
-import com.example.ui.theme.PlumBloom
-import com.example.ui.theme.PlumSmoke
-import com.example.ui.theme.SoftCrimson
+import com.example.ui.theme.TextPrimary
 
-// Static sweep gradient rim per Blueprint Section 8.4 (SoftCrimson -> PlumBloom -> PlumSmoke)
-val SunriseRimBrush: Brush = Brush.sweepGradient(
-    colors = listOf(
-        SoftCrimson,
-        PlumBloom,
-        PlumSmoke,
-        SoftCrimson,
-    ),
-)
-
-// Apply only to designated primary elements (max 2 persistent elements per screen, D-09)
-fun Modifier.sunriseRim(
-    shape: Shape,
-    width: Dp = 1.5.dp,
-): Modifier = border(
-    width = width,
-    brush = SunriseRimBrush,
-    shape = shape,
-)
-
-// Accessible Ivory Mist focus ring for keyboard and D-pad navigation (Blueprint Section 7.4 & R-32)
+/**
+ * Accessible focus ring for keyboard and D-pad navigation.
+ */
 fun Modifier.ivoryFocusRing(
     shape: Shape,
     width: Dp = 2.dp,
@@ -55,7 +33,7 @@ fun Modifier.ivoryFocusRing(
             if (isFocused) {
                 Modifier.border(
                     width = width,
-                    color = IvoryMist,
+                    color = TextPrimary,
                     shape = shape,
                 )
             } else {
@@ -64,7 +42,9 @@ fun Modifier.ivoryFocusRing(
         )
 }
 
-// Reads system animator duration scale for reduced motion compliance (Blueprint Section 8.4)
+/**
+ * Reads system animator duration scale for reduced motion compliance.
+ */
 @Composable
 fun rememberReducedMotion(): Boolean {
     if (LocalInspectionMode.current) return false

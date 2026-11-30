@@ -18,3 +18,9 @@ enum class OfflineRegionStatus {
     DOWNLOADED,
     FAILED,
 }
+
+enum class PromotionStatus {
+    ACTIVE,
+    EXPIRED,
+    CANCELLED,
+}

@@ -7,6 +7,8 @@ import com.example.AppContainer
 import com.example.data.local.entity.PlanTier
 import com.example.data.local.entity.VehicleEntity
 import com.example.data.repository.AddVehicleResult
+import com.example.domain.PlanEntitlement
+import com.example.domain.PlanEntitlementResolver
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -16,15 +18,31 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+data class GarageVehicleItem(
+    val vehicle: VehicleEntity,
+    val isReadOnly: Boolean,
+)
+
 sealed interface GarageContentState {
     data object Loading : GarageContentState
     data object Empty : GarageContentState
     data class Error(val message: String) : GarageContentState
-    data class Ready(val vehicles: List<VehicleEntity>) : GarageContentState
+    data class Ready(val items: List<GarageVehicleItem>) : GarageContentState
 }
 
 data class GarageUiState(
     val planTier: PlanTier = PlanTier.FREE,
+    val entitlement: PlanEntitlement = PlanEntitlement(
+        effectivePlan = PlanTier.FREE,
+        isProActive = false,
+        isDowngradedFromPro = false,
+        maxVehicles = PlanEntitlementResolver.FREE_MAX_VEHICLES,
+        maxSavedRides = PlanEntitlementResolver.FREE_MAX_SAVED_RIDES,
+        canUseOfflineMaps = false,
+        canUseCloudBackup = false,
+        historyWindowDays = PlanEntitlementResolver.FREE_HISTORY_WINDOW_DAYS,
+        promotionDiscountPercent = 0,
+    ),
     val contentState: GarageContentState = GarageContentState.Loading,
     val vehicleNameInput: String = "",
     val inputError: String? = null,
@@ -49,17 +67,30 @@ class GarageViewModel(
         container.vehicleRepository.observeVehicles(),
         reloadTrigger,
     ) { rider, vehicles, _ ->
-        val state = if (vehicles.isEmpty()) {
+        val entitlement = PlanEntitlementResolver.resolve(rider)
+        val content = if (vehicles.isEmpty()) {
             GarageContentState.Empty
         } else {
-            // Keep active vehicle first (focal point per Blueprint Section 7.1)
-            val ordered = vehicles.sortedByDescending { it.isActive }
-            GarageContentState.Ready(ordered)
+            // Preserve creation order for read-only index determination on downgrade,
+            // then keep active vehicle first.
+            val items = vehicles.mapIndexed { index, vehicle ->
+                GarageVehicleItem(
+                    vehicle = vehicle,
+                    isReadOnly = PlanEntitlementResolver.isVehicleReadOnly(entitlement, index),
+                )
+            }.sortedByDescending { it.vehicle.isActive }
+            GarageContentState.Ready(items)
         }
-        rider.plan to state
+        entitlement to content
     }
-        .onStart { emit(PlanTier.FREE to GarageContentState.Loading) }
-        .catch { emit(PlanTier.FREE to GarageContentState.Error("Could not load vehicles")) }
+        .onStart {
+            val defaultEnt = GarageUiState().entitlement
+            emit(defaultEnt to GarageContentState.Loading)
+        }
+        .catch {
+            val defaultEnt = GarageUiState().entitlement
+            emit(defaultEnt to GarageContentState.Error("Could not load vehicles"))
+        }
 
     val uiState: StateFlow<GarageUiState> = combine(
         vehiclesFlow,
@@ -67,9 +98,10 @@ class GarageViewModel(
         inputError,
         saveError,
         combine(isSaving, showProPrompt) { saving, prompt -> saving to prompt },
-    ) { (plan, content), name, nameErr, saveErr, (saving, prompt) ->
+    ) { (entitlement, content), name, nameErr, saveErr, (saving, prompt) ->
         GarageUiState(
-            planTier = plan,
+            planTier = entitlement.effectivePlan,
+            entitlement = entitlement,
             contentState = content,
             vehicleNameInput = name,
             inputError = nameErr,
@@ -85,18 +117,14 @@ class GarageViewModel(
 
     fun onVehicleNameChange(value: String) {
         vehicleNameInput.value = value
-        if (inputError.value != null) {
-            inputError.value = null
-        }
-        if (saveError.value != null) {
-            saveError.value = null
-        }
+        if (inputError.value != null) inputError.value = null
+        if (saveError.value != null) saveError.value = null
     }
 
     fun onAddVehicleClicked() {
         val current = uiState.value
-        val existingCount = (current.contentState as? GarageContentState.Ready)?.vehicles?.size ?: 0
-        if (current.planTier == PlanTier.FREE && existingCount >= 1) {
+        val existingCount = (current.contentState as? GarageContentState.Ready)?.items?.size ?: 0
+        if (!current.entitlement.isProActive && existingCount >= current.entitlement.maxVehicles) {
             showProPrompt.value = true
             return
         }
@@ -111,7 +139,12 @@ class GarageViewModel(
             isSaving.value = true
             saveError.value = null
             try {
-                when (container.vehicleRepository.addVehicle(name = name, plan = current.planTier)) {
+                when (
+                    container.vehicleRepository.addVehicle(
+                        name = name,
+                        plan = current.entitlement.effectivePlan,
+                    )
+                ) {
                     is AddVehicleResult.Success -> {
                         vehicleNameInput.value = ""
                         inputError.value = null
@@ -134,7 +167,10 @@ class GarageViewModel(
     fun setActiveVehicle(vehicleId: Long) {
         viewModelScope.launch {
             try {
-                container.vehicleRepository.setActiveVehicle(vehicleId)
+                val switched = container.vehicleRepository.setActiveVehicle(vehicleId)
+                if (!switched) {
+                    showProPrompt.value = true
+                }
             } catch (_: Exception) {
                 saveError.value = "Could not save the vehicle"
             }
@@ -147,8 +183,9 @@ class GarageViewModel(
                 container.vehicleRepository.deleteVehicle(vehicle.id)
                 if (vehicle.isActive) {
                     val remaining = (uiState.value.contentState as? GarageContentState.Ready)
-                        ?.vehicles
-                        ?.firstOrNull { it.id != vehicle.id }
+                        ?.items
+                        ?.firstOrNull { it.vehicle.id != vehicle.id && !it.isReadOnly }
+                        ?.vehicle
                     if (remaining != null) {
                         container.vehicleRepository.setActiveVehicle(remaining.id)
                     }

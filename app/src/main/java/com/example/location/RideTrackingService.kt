@@ -21,7 +21,10 @@ import com.example.MainActivity
 import com.example.R
 import com.example.data.local.entity.PlanTier
 import com.example.data.local.entity.TrackPointEntity
+import com.example.data.repository.SaveRideOutcome
+import com.example.data.worker.RideBackupWorker
 import com.example.domain.GeoCoordinate
+import com.example.domain.PlanEntitlementResolver
 import com.example.domain.RouteComparator
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
@@ -118,8 +121,10 @@ class RideTrackingService : Service() {
         )
 
         serviceScope.launch {
+            val rider = app.container.riderRepository.getRiderOrDefault()
+            val entitlement = PlanEntitlementResolver.resolve(rider)
             historicalPointsCache = app.container.rideRepository
-                .getHistoricalPointsForComparison(plan = planTier)
+                .getHistoricalPointsForComparison(plan = entitlement.effectivePlan)
         }
 
         startLocationUpdates()
@@ -153,23 +158,28 @@ class RideTrackingService : Service() {
         }
 
         val app = application as DawnRideApplication
-        val snapshot = app.container.trackingStateHolder.state.value
-        app.container.trackingStateHolder.resetToIdle()
+        val trackingStateHolder = app.container.trackingStateHolder
+        val snapshot = trackingStateHolder.state.value
+        trackingStateHolder.resetToIdle()
 
         if (snapshot.livePoints.isNotEmpty() && snapshot.startedAtMillis > 0L) {
             serviceScope.launch {
                 try {
-                    app.container.rideRepository.saveCompletedRide(
+                    val outcome = app.container.rideRepository.attemptSaveCompletedRide(
                         vehicleId = snapshot.activeVehicleId,
                         vehicleName = snapshot.activeVehicleName,
                         vehicleColorIndex = snapshot.activeVehicleColorIndex,
                         startedAtMillis = snapshot.startedAtMillis,
                         endedAtMillis = System.currentTimeMillis(),
                         points = snapshot.livePoints,
-                        plan = snapshot.planTier,
+                        trackingStateHolder = trackingStateHolder,
                     )
-                    if (snapshot.planTier == PlanTier.PRO) {
-                        com.example.data.worker.RideBackupWorker.enqueue(applicationContext)
+                    if (outcome is SaveRideOutcome.Saved) {
+                        val rider = app.container.riderRepository.getRiderOrDefault()
+                        val entitlement = PlanEntitlementResolver.resolve(rider)
+                        if (entitlement.canUseCloudBackup) {
+                            RideBackupWorker.enqueue(applicationContext)
+                        }
                     }
                 } finally {
                     stopForegroundAndSelf()

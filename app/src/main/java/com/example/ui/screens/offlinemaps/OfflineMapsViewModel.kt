@@ -8,6 +8,9 @@ import com.example.AppContainer
 import com.example.data.local.entity.OfflineMapRegionEntity
 import com.example.data.local.entity.OfflineRegionStatus
 import com.example.data.local.entity.PlanTier
+import com.example.domain.PlanEntitlement
+import com.example.domain.PlanEntitlementResolver
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -45,6 +48,8 @@ sealed interface OfflineDownloadEvent {
 
 data class OfflineMapsUiState(
     val planTier: PlanTier = PlanTier.FREE,
+    val canDownloadOfflineMaps: Boolean = false,
+    val isDowngradedFromPro: Boolean = false,
     val contentState: OfflineMapsContentState = OfflineMapsContentState.Loading,
     val regionNameInput: String = "Local Riding Area",
     val inputError: String? = null,
@@ -56,6 +61,7 @@ class OfflineMapsViewModel(
     private val container: AppContainer,
 ) : ViewModel() {
 
+    private val reloadTrigger = MutableStateFlow(0)
     private val regionNameInput = MutableStateFlow("Local Riding Area")
     private val inputError = MutableStateFlow<String?>(null)
     private val isPreparingDownload = MutableStateFlow(false)
@@ -64,28 +70,41 @@ class OfflineMapsViewModel(
 
     private val activeDownloads = mutableMapOf<Long, OfflineRegion>()
 
-    private val regionsFlow = combine(
+    private val regionsFlow: Flow<Pair<PlanEntitlement?, OfflineMapsContentState>> = combine(
         container.riderRepository.observeRider(),
         container.offlineMapRepository.observeRegions(),
-    ) { rider, regions ->
-        val content = if (regions.isEmpty()) {
+        reloadTrigger,
+    ) { rider, regions, _ ->
+        val entitlement = PlanEntitlementResolver.resolve(rider)
+        val content: OfflineMapsContentState = if (regions.isEmpty()) {
             OfflineMapsContentState.Empty
         } else {
             OfflineMapsContentState.Ready(regions)
         }
-        rider.plan to content
+        Pair<PlanEntitlement?, OfflineMapsContentState>(entitlement, content)
     }
-        .onStart { emit(PlanTier.FREE to OfflineMapsContentState.Loading) }
-        .catch { emit(PlanTier.FREE to OfflineMapsContentState.Error("Could not load offline maps")) }
+        .onStart {
+            emit(Pair<PlanEntitlement?, OfflineMapsContentState>(null, OfflineMapsContentState.Loading))
+        }
+        .catch {
+            emit(
+                Pair<PlanEntitlement?, OfflineMapsContentState>(
+                    null,
+                    OfflineMapsContentState.Error("Could not load offline maps"),
+                ),
+            )
+        }
 
     val uiState: StateFlow<OfflineMapsUiState> = combine(
         regionsFlow,
         regionNameInput,
         inputError,
         isPreparingDownload,
-    ) { (plan, content), name, err, preparing ->
+    ) { (entitlement, content), name, err, preparing ->
         OfflineMapsUiState(
-            planTier = plan,
+            planTier = entitlement?.effectivePlan ?: PlanTier.FREE,
+            canDownloadOfflineMaps = entitlement?.canUseOfflineMaps ?: false,
+            isDowngradedFromPro = entitlement?.isDowngradedFromPro ?: false,
             contentState = content,
             regionNameInput = name,
             inputError = err,
@@ -106,7 +125,7 @@ class OfflineMapsViewModel(
 
     fun startDownloadNewRegion() {
         val current = uiState.value
-        if (current.planTier != PlanTier.PRO) return
+        if (!current.canDownloadOfflineMaps) return
 
         val name = current.regionNameInput.trim()
         if (name.isEmpty()) {
@@ -114,7 +133,6 @@ class OfflineMapsViewModel(
             return
         }
 
-        // Default local bounding box around Bandung riding corridor until Q16 defines region picker
         val minLat = -6.9600
         val maxLat = -6.8200
         val minLon = 107.5500
@@ -146,7 +164,7 @@ class OfflineMapsViewModel(
     }
 
     fun retryRegionDownload(region: OfflineMapRegionEntity) {
-        if (uiState.value.planTier != PlanTier.PRO) return
+        if (!uiState.value.canDownloadOfflineMaps) return
         viewModelScope.launch {
             container.offlineMapRepository.updateDownloadState(
                 regionId = region.id,
@@ -162,6 +180,10 @@ class OfflineMapsViewModel(
                 maxLon = region.maxLon,
             )
         }
+    }
+
+    fun retryLoad() {
+        reloadTrigger.value += 1
     }
 
     private fun beginMapLibreDownload(

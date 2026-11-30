@@ -23,11 +23,40 @@ data class ActiveRideState(
     val startedAtMillis: Long = 0L,
     val livePoints: List<TrackPointEntity> = emptyList(),
     val hasDetectedNewRoad: Boolean = false,
+) {
+    val isTracking: Boolean
+        get() = status is TrackingStatus.AcquiringPosition || status is TrackingStatus.Recording
+}
+
+data class PendingCompletedRide(
+    val riderId: String,
+    val vehicleId: Long,
+    val vehicleName: String,
+    val vehicleColorIndex: Int,
+    val startedAtMillis: Long,
+    val endedAtMillis: Long,
+    val points: List<TrackPointEntity>,
 )
+
+data class PendingRideQuotaState(
+    val pendingRide: PendingCompletedRide? = null,
+    val showLimitSheet: Boolean = false,
+    val savedCountAtBlock: Int = 20,
+    val maxAllowed: Int = 20,
+) {
+    val hasPendingRide: Boolean
+        get() = pendingRide != null
+}
 
 class TrackingStateHolder {
     private val _state = MutableStateFlow(ActiveRideState())
     val state: StateFlow<ActiveRideState> = _state.asStateFlow()
+
+    private val _pendingQuotaState = MutableStateFlow(PendingRideQuotaState())
+    val pendingQuotaState: StateFlow<PendingRideQuotaState> = _pendingQuotaState.asStateFlow()
+
+    val isTracking: Boolean
+        get() = _state.value.isTracking
 
     fun beginSession(
         vehicleId: Long,
@@ -66,5 +95,38 @@ class TrackingStateHolder {
 
     fun resetToIdle() {
         _state.value = ActiveRideState()
+    }
+
+    fun holdPendingRide(
+        pendingRide: PendingCompletedRide,
+        savedCount: Int,
+        maxAllowed: Int,
+    ) {
+        _pendingQuotaState.value = PendingRideQuotaState(
+            pendingRide = pendingRide,
+            showLimitSheet = true,
+            savedCountAtBlock = savedCount,
+            maxAllowed = maxAllowed,
+        )
+    }
+
+    fun dismissLimitSheetKeepPending() {
+        _pendingQuotaState.update { current ->
+            current.copy(showLimitSheet = false)
+        }
+    }
+
+    fun reopenLimitSheet() {
+        _pendingQuotaState.update { current ->
+            if (current.pendingRide != null) {
+                current.copy(showLimitSheet = true)
+            } else {
+                current
+            }
+        }
+    }
+
+    fun clearPendingRide() {
+        _pendingQuotaState.value = PendingRideQuotaState()
     }
 }

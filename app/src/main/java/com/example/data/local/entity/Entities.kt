@@ -12,6 +12,9 @@ data class RiderEntity(
     @PrimaryKey val id: String,
     val displayName: String,
     val plan: PlanTier = PlanTier.FREE,
+    val email: String = "",
+    val subscriptionStartedAtMillis: Long? = null,
+    val planExpiresAtMillis: Long? = null,
 )
 
 @Entity(
@@ -30,7 +33,6 @@ data class VehicleEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val riderId: String,
     val name: String,
-    // Maps to MapColors.Vehicles (0, 1, 2) per Blueprint Section 7.5 and D-14
     val colorIndex: Int,
     val isActive: Boolean = false,
     val createdAtMillis: Long,
@@ -126,6 +128,57 @@ data class RouteHintEntity(
 
 data class OpenMapWithHints(
     @Embedded val openMap: OpenMapEntity,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "openMapId",
+    )
+    val hints: List<RouteHintEntity>,
+)
+
+@Entity(
+    tableName = "route_promotions",
+    foreignKeys = [
+        ForeignKey(
+            entity = OpenMapEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["openMapId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = RiderEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["sellerRiderId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index(value = ["openMapId"]),
+        Index(value = ["sellerRiderId"]),
+        Index(value = ["status", "expiresAtMillis"]),
+    ],
+)
+data class RoutePromotionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val openMapId: Long,
+    val sellerRiderId: String,
+    val durationDays: Int,
+    val normalFeeAmount: Long,
+    val discountAmount: Long,
+    val finalPaidAmount: Long,
+    val startsAtMillis: Long,
+    val expiresAtMillis: Long,
+    val status: PromotionStatus = PromotionStatus.ACTIVE,
+)
+
+data class PromotedOpenMapRow(
+    @Embedded val openMap: OpenMapEntity,
+    val isPromotedActive: Boolean,
+    val promotedAtMillis: Long?,
+    val promotionExpiresAtMillis: Long?,
+)
+
+data class PromotedOpenMapWithHints(
+    @Embedded val row: PromotedOpenMapRow,
     @Relation(
         parentColumn = "id",
         entityColumn = "openMapId",

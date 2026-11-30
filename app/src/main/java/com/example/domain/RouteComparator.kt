@@ -1,6 +1,7 @@
 package com.example.domain
 
 import com.example.data.local.entity.TrackPointEntity
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.cos
@@ -15,7 +16,7 @@ data class GeoCoordinate(
 
 /**
  * Spatial route comparison for Unexplored Route Mapping (FR-02).
- * Tolerance is held at a 25m working default until Blueprint Q4 is answered by the owner.
+ * Tolerance is held at a 25m working default.
  */
 object RouteComparator {
     const val DEFAULT_SAME_ROAD_TOLERANCE_METERS = 25.0
@@ -45,6 +46,28 @@ object RouteComparator {
             }
         }
         return true
+    }
+
+    fun calculateTotalDistanceMeters(points: List<TrackPointEntity>): Double {
+        if (points.size < 2) return 0.0
+        val sorted = points.sortedBy { it.sequenceIndex }
+        var totalMeters = 0.0
+        for (i in 1 until sorted.size) {
+            val prev = sorted[i - 1]
+            val curr = sorted[i]
+            totalMeters += haversineMeters(
+                lat1 = prev.latitude,
+                lon1 = prev.longitude,
+                lat2 = curr.latitude,
+                lon2 = curr.longitude,
+            )
+        }
+        return totalMeters
+    }
+
+    fun formatDistanceKm(meters: Double): String {
+        val km = (meters / 1000.0).coerceAtLeast(0.0)
+        return String.format(Locale.US, "%.2f km", km)
     }
 
     fun haversineMeters(

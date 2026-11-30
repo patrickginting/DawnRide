@@ -8,6 +8,8 @@ import com.example.data.repository.OpenMapRepository
 import com.example.data.repository.RideRepository
 import com.example.data.repository.RiderRepository
 import com.example.data.repository.VehicleRepository
+import com.example.domain.BillingRepository
+import com.example.domain.LocalMockBillingRepository
 import com.example.location.TrackingStateHolder
 
 class AppContainer(context: Context) {
@@ -22,8 +24,15 @@ class AppContainer(context: Context) {
         rideDao = database.rideDao(),
         riderRepository = riderRepository,
     )
-    val openMapRepository: OpenMapRepository = OpenMapRepository(database.openMapDao())
+    val openMapRepository: OpenMapRepository = OpenMapRepository(
+        openMapDao = database.openMapDao(),
+        riderRepository = riderRepository,
+    )
     val offlineMapRepository: OfflineMapRepository = OfflineMapRepository(database.offlineMapDao())
+    val billingRepository: BillingRepository = LocalMockBillingRepository(
+        riderRepository = riderRepository,
+        openMapRepository = openMapRepository,
+    )
     val trackingStateHolder: TrackingStateHolder = TrackingStateHolder()
 }
 

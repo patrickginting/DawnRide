@@ -2,43 +2,37 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Owner palette from January_sunrise.css (Blueprint Section 7.2 & 7.5)
-val MidnightLapis = Color(0xFF2B3349)
-val DuskIndigo = Color(0xFF405371)
-val WaterSilk = Color(0xFF6E7D99)
-val SkyHaze = Color(0xFF9AA6C3)
-val PlumSmoke = Color(0xFFCBA9C8)
-val PlumBloom = Color(0xFFF9A5BD)
-val PlumBloomErr = Color(0xFFFE7C95) // Errors only
-val SoftCrimson = Color(0xFFFD7256)
-val IvoryMist = Color(0xFFF4F1F8) // Added neutral for accessible text contrast
+// Dark Obsidian + Crimson design tokens (DawnRide v4 Blueprint Section 1)
+val BackgroundObsidian = Color(0xFF0F1013)
+val SurfaceGraphite = Color(0xFF17181D)
+val SurfaceElevated = Color(0xFF24252A)
+val BorderHairline = Color(0xFF2A2D36)
+val AccentCrimson = Color(0xFFFA3E32)
+val TextPrimary = Color(0xFFF5F6FA)
+val TextSecondary = Color(0xFF8E939E)
+val MapExplored = Color(0xFF8A94A6)
+val ErrorCoral = Color(0xFFFF5A52)
 
-// Derived semantic alpha tokens (Blueprint Section 7.4 & 7.5)
-val IvoryMistSecondary = IvoryMist.copy(alpha = 0.78f)
-val WaterSilkHairline = WaterSilk.copy(alpha = 0.40f)
-
-// Map layer roles (Blueprint Section 7.6). Kept out of ColorScheme intentionally.
+// Map layer roles. Kept out of ColorScheme intentionally.
 object MapColors {
-    val NewRoad = SoftCrimson
-    val Explored = SkyHaze
-    val Vehicles = listOf(SkyHaze, PlumSmoke, PlumBloom) // Vehicle 1, 2, 3
-}
+    val NewRoad = AccentCrimson
+    val Explored = MapExplored
+    val HintMarker = AccentCrimson
 
-// Verbatim color stops from January_sunrise.css (Blueprint Section 7.2)
-// Used only for the decorative sunrise band on S8 (no text placed on top).
-val SunriseBandStops: Array<Pair<Float, Color>> = arrayOf(
-    0.0005f to Color(0xFF2B3349),
-    0.0781f to Color(0xFF303B53),
-    0.1563f to Color(0xFF3F506D),
-    0.2344f to Color(0xFF596A87),
-    0.3125f to Color(0xFF7886A3),
-    0.3906f to Color(0xFF9CA2C0),
-    0.4844f to Color(0xFFCCA9C6),
-    0.5781f to Color(0xFFF4A4BC),
-    0.6563f to Color(0xFFFC91A8),
-    0.7344f to Color(0xFFFE7D92),
-    0.8125f to Color(0xFFFD7878),
-    0.8906f to Color(0xFFFD735D),
-    0.9531f to Color(0xFFFD7256),
-    0.9995f to Color(0xFFFD7256),
-)
+    // Distinct non-crimson colors for PRO multi-vehicle route history
+    val Vehicles = listOf(
+        Color(0xFF5C9CE6), // Steel Blue
+        Color(0xFFE6A15C), // Warm Amber
+        Color(0xFF4ECDC4), // Slate Teal
+        Color(0xFFC084FC), // Soft Violet
+    )
+
+    fun vehicleColorName(index: Int): String {
+        return when (index.coerceAtLeast(0) % Vehicles.size) {
+            0 -> "Steel Blue"
+            1 -> "Warm Amber"
+            2 -> "Slate Teal"
+            else -> "Soft Violet"
+        }
+    }
+}

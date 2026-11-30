@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
 import com.example.data.local.entity.RideWithPoints
 import com.example.data.local.entity.RouteHintEntity
+import com.example.domain.PlanEntitlementResolver
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -74,7 +75,8 @@ class OpenMapWizardViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     private val ridesSourceFlow = container.riderRepository.observeRider()
         .flatMapLatest { rider ->
-            container.rideRepository.observeRidesWithPoints(plan = rider.plan)
+            val entitlement = PlanEntitlementResolver.resolve(rider)
+            container.rideRepository.observeRidesWithPoints(plan = entitlement.effectivePlan)
                 .combine(MutableStateFlow(rider.displayName)) { rides, name ->
                     Triple(name, rides, false)
                 }
@@ -273,7 +275,6 @@ class OpenMapWizardViewModel(
                         orderIndex = index,
                     )
                 }
-                // App tax remains 0L ([REAL DATA] preview) until Blueprint Q6 defines the rate
                 container.openMapRepository.publishOpenMap(
                     title = title,
                     openerName = current.openerDisplayName,

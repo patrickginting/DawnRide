@@ -9,21 +9,21 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.ui.graphics.toArgb
 import com.example.ui.navigation.AppNavigationShell
-import com.example.ui.theme.MidnightLapis
-import com.example.ui.theme.SunriseTheme
+import com.example.ui.theme.BackgroundObsidian
+import com.example.ui.theme.DawnRideTheme
 
 class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val darkScrim = MidnightLapis.toArgb()
+        val darkScrim = BackgroundObsidian.toArgb()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(darkScrim),
             navigationBarStyle = SystemBarStyle.dark(darkScrim),
         )
         setContent {
             val windowSizeClass = calculateWindowSizeClass(this)
-            SunriseTheme {
+            DawnRideTheme {
                 AppNavigationShell(windowSizeClass = windowSizeClass)
             }
         }
