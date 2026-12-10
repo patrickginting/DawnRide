@@ -14,15 +14,71 @@ data class GeoCoordinate(
     val longitude: Double,
 )
 
+data class RouteVerificationResult(
+    val matchPercent: Double,
+    val matchedReferencePoints: Int,
+    val totalReferencePoints: Int,
+    val isVerifiedFinisher: Boolean,
+)
+
 /**
- * Spatial route comparison for Unexplored Route Mapping (FR-02).
- * Tolerance is held at a 25m working default.
+ * Spatial route comparison for Unexplored Route Mapping (FR-02)
+ * and GPS-Verified Route Review (>= 70% threshold).
  */
 object RouteComparator {
     const val DEFAULT_SAME_ROAD_TOLERANCE_METERS = 25.0
+    const val DEFAULT_VERIFICATION_TOLERANCE_METERS = 50.0
+    const val VERIFIED_FINISHER_THRESHOLD_PERCENT = 70.0
     private const val EARTH_RADIUS_METERS = 6_371_000.0
     // Roughly ~55m in latitude degrees for fast bounding-box prefiltering
     private const val DEGREE_PREFILTER_MARGIN = 0.0005
+    // Roughly ~110m margin for GPS route verification tolerance
+    private const val VERIFICATION_DEGREE_PREFILTER_MARGIN = 0.001
+
+    fun verifyTrackAgainstReference(
+        referencePoints: List<TrackPointEntity>,
+        recordedPoints: List<TrackPointEntity>,
+        toleranceMeters: Double = DEFAULT_VERIFICATION_TOLERANCE_METERS,
+        thresholdPercent: Double = VERIFIED_FINISHER_THRESHOLD_PERCENT,
+    ): RouteVerificationResult {
+        if (referencePoints.isEmpty() || recordedPoints.isEmpty()) {
+            return RouteVerificationResult(
+                matchPercent = 0.0,
+                matchedReferencePoints = 0,
+                totalReferencePoints = referencePoints.size,
+                isVerifiedFinisher = false,
+            )
+        }
+
+        var matchedCount = 0
+        for (refPoint in referencePoints) {
+            val matched = recordedPoints.any { recPoint ->
+                if (abs(recPoint.latitude - refPoint.latitude) > VERIFICATION_DEGREE_PREFILTER_MARGIN) {
+                    return@any false
+                }
+                if (abs(recPoint.longitude - refPoint.longitude) > VERIFICATION_DEGREE_PREFILTER_MARGIN) {
+                    return@any false
+                }
+                haversineMeters(
+                    lat1 = refPoint.latitude,
+                    lon1 = refPoint.longitude,
+                    lat2 = recPoint.latitude,
+                    lon2 = recPoint.longitude,
+                ) <= toleranceMeters
+            }
+            if (matched) {
+                matchedCount++
+            }
+        }
+
+        val percent = (matchedCount.toDouble() / referencePoints.size.toDouble()) * 100.0
+        return RouteVerificationResult(
+            matchPercent = percent,
+            matchedReferencePoints = matchedCount,
+            totalReferencePoints = referencePoints.size,
+            isVerifiedFinisher = percent >= thresholdPercent,
+        )
+    }
 
     fun isUnexploredCoordinate(
         candidate: GeoCoordinate,

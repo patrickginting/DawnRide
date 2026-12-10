@@ -7,6 +7,14 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import com.example.data.local.entity.BackupStatus
+import com.example.data.local.entity.CommunitySyncStatus
+import com.example.data.local.entity.CrewEntity
+import com.example.data.local.entity.CrewFavoriteRouteEntity
+import com.example.data.local.entity.CrewMemberEntity
+import com.example.data.local.entity.CrewWithDetails
+import com.example.data.local.entity.DawnCallEntity
+import com.example.data.local.entity.DawnCallRsvpEntity
+import com.example.data.local.entity.DawnCallWithRsvps
 import com.example.data.local.entity.OfflineMapRegionEntity
 import com.example.data.local.entity.OfflineRegionStatus
 import com.example.data.local.entity.OpenMapEntity
@@ -19,6 +27,7 @@ import com.example.data.local.entity.RideWithPoints
 import com.example.data.local.entity.RiderEntity
 import com.example.data.local.entity.RouteHintEntity
 import com.example.data.local.entity.RoutePromotionEntity
+import com.example.data.local.entity.RouteReviewEntity
 import com.example.data.local.entity.TrackPointEntity
 import com.example.data.local.entity.VehicleEntity
 import kotlinx.coroutines.flow.Flow
@@ -216,6 +225,9 @@ interface OpenMapDao {
     @Query("SELECT * FROM open_maps WHERE id = :openMapId LIMIT 1")
     fun observeOpenMapWithHints(openMapId: Long): Flow<OpenMapWithHints?>
 
+    @Query("SELECT * FROM open_maps WHERE id = :openMapId LIMIT 1")
+    suspend fun getOpenMap(openMapId: Long): OpenMapEntity?
+
     @Query("SELECT openMapId FROM purchases WHERE buyerRiderId = :riderId")
     fun observePurchasedOpenMapIds(riderId: String): Flow<List<Long>>
 
@@ -271,4 +283,150 @@ interface OfflineMapDao {
         progressPercent: Int,
         updatedAtMillis: Long,
     )
+}
+
+@Dao
+interface CommunityDao {
+    @Transaction
+    @Query("SELECT * FROM crews ORDER BY createdAtMillis DESC")
+    fun observeAllCrewsWithDetails(): Flow<List<CrewWithDetails>>
+
+    @Transaction
+    @Query(
+        "SELECT c.* FROM crews c " +
+            "INNER JOIN crew_members cm ON cm.crewId = c.id " +
+            "WHERE cm.riderId = :riderId " +
+            "ORDER BY cm.joinedAtMillis DESC",
+    )
+    fun observeJoinedCrewsWithDetails(riderId: String): Flow<List<CrewWithDetails>>
+
+    @Transaction
+    @Query("SELECT * FROM crews WHERE id = :crewId LIMIT 1")
+    fun observeCrewWithDetails(crewId: Long): Flow<CrewWithDetails?>
+
+    @Query("SELECT * FROM crews WHERE id = :crewId LIMIT 1")
+    suspend fun getCrew(crewId: Long): CrewEntity?
+
+    @Query("SELECT * FROM crews WHERE UPPER(inviteCode) = UPPER(:inviteCode) LIMIT 1")
+    suspend fun getCrewByInviteCode(inviteCode: String): CrewEntity?
+
+    @Query("SELECT COUNT(*) FROM crews")
+    suspend fun getCrewCount(): Int
+
+    @Query("SELECT COUNT(*) FROM crew_members WHERE riderId = :riderId")
+    suspend fun getJoinedCrewCount(riderId: String): Int
+
+    @Query("SELECT * FROM crew_members WHERE crewId = :crewId AND riderId = :riderId LIMIT 1")
+    suspend fun getCrewMember(crewId: Long, riderId: String): CrewMemberEntity?
+
+    @Query("SELECT * FROM crew_members WHERE crewId = :crewId ORDER BY role ASC, joinedAtMillis ASC")
+    fun observeCrewMembers(crewId: Long): Flow<List<CrewMemberEntity>>
+
+    @Query("DELETE FROM crew_members WHERE crewId = :crewId AND riderId = :riderId")
+    suspend fun removeCrewMember(crewId: Long, riderId: String)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertCrew(crew: CrewEntity): Long
+
+    @Query("UPDATE crews SET inviteCode = :inviteCode, syncStatus = :syncStatus WHERE id = :crewId")
+    suspend fun updateInviteCode(
+        crewId: Long,
+        inviteCode: String,
+        syncStatus: CommunitySyncStatus = CommunitySyncStatus.PENDING,
+    )
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCrewMember(member: CrewMemberEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFavoriteRoute(route: CrewFavoriteRouteEntity): Long
+
+    @Query("SELECT * FROM crew_favorite_routes WHERE crewId = :crewId ORDER BY createdAtMillis DESC")
+    fun observeFavoriteRoutes(crewId: Long): Flow<List<CrewFavoriteRouteEntity>>
+
+    @Transaction
+    @Query("SELECT * FROM dawn_calls ORDER BY departureAtMillis ASC")
+    fun observeAllDawnCallsWithRsvps(): Flow<List<DawnCallWithRsvps>>
+
+    @Transaction
+    @Query(
+        "SELECT dc.* FROM dawn_calls dc " +
+            "INNER JOIN crew_members cm ON cm.crewId = dc.crewId " +
+            "WHERE cm.riderId = :riderId " +
+            "ORDER BY dc.departureAtMillis ASC",
+    )
+    fun observeJoinedDawnCallsWithRsvps(riderId: String): Flow<List<DawnCallWithRsvps>>
+
+    @Transaction
+    @Query("SELECT * FROM dawn_calls WHERE crewId = :crewId ORDER BY departureAtMillis ASC")
+    fun observeDawnCallsForCrew(crewId: Long): Flow<List<DawnCallWithRsvps>>
+
+    @Transaction
+    @Query("SELECT * FROM dawn_calls WHERE id = :dawnCallId LIMIT 1")
+    fun observeDawnCallWithRsvps(dawnCallId: Long): Flow<DawnCallWithRsvps?>
+
+    @Query("SELECT * FROM dawn_calls WHERE id = :dawnCallId LIMIT 1")
+    suspend fun getDawnCall(dawnCallId: Long): DawnCallEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDawnCall(dawnCall: DawnCallEntity): Long
+
+    @Query("SELECT * FROM dawn_call_rsvps WHERE dawnCallId = :dawnCallId ORDER BY rsvpAtMillis ASC")
+    fun observeRsvpsForDawnCall(dawnCallId: Long): Flow<List<DawnCallRsvpEntity>>
+
+    @Query("SELECT * FROM dawn_call_rsvps WHERE dawnCallId = :dawnCallId AND riderId = :riderId LIMIT 1")
+    suspend fun getRsvp(dawnCallId: Long, riderId: String): DawnCallRsvpEntity?
+
+    @Query("SELECT COUNT(*) FROM dawn_call_rsvps WHERE dawnCallId = :dawnCallId AND status = 'GOING'")
+    suspend fun countGoingRsvps(dawnCallId: Long): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRsvp(rsvp: DawnCallRsvpEntity): Long
+
+    @Query("SELECT * FROM route_reviews ORDER BY createdAtMillis DESC")
+    fun observeAllReviews(): Flow<List<RouteReviewEntity>>
+
+    @Query("SELECT * FROM route_reviews WHERE dawnCallId = :dawnCallId ORDER BY createdAtMillis DESC")
+    fun observeReviewsForDawnCall(dawnCallId: Long): Flow<List<RouteReviewEntity>>
+
+    @Query("SELECT * FROM route_reviews WHERE openMapId = :openMapId ORDER BY createdAtMillis DESC")
+    fun observeReviewsForOpenMap(openMapId: Long): Flow<List<RouteReviewEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertReview(review: RouteReviewEntity): Long
+
+    @Query(
+        "SELECT (" +
+            "(SELECT COUNT(*) FROM crews WHERE syncStatus = 'PENDING') + " +
+            "(SELECT COUNT(*) FROM crew_members WHERE syncStatus = 'PENDING') + " +
+            "(SELECT COUNT(*) FROM dawn_calls WHERE syncStatus = 'PENDING') + " +
+            "(SELECT COUNT(*) FROM dawn_call_rsvps WHERE syncStatus = 'PENDING') + " +
+            "(SELECT COUNT(*) FROM route_reviews WHERE syncStatus = 'PENDING')" +
+            ")",
+    )
+    fun observePendingSyncCount(): Flow<Int>
+
+    @Query("UPDATE crews SET syncStatus = 'SYNCED' WHERE syncStatus = 'PENDING'")
+    suspend fun markCrewsSynced()
+
+    @Query("UPDATE crew_members SET syncStatus = 'SYNCED' WHERE syncStatus = 'PENDING'")
+    suspend fun markCrewMembersSynced()
+
+    @Query("UPDATE dawn_calls SET syncStatus = 'SYNCED' WHERE syncStatus = 'PENDING'")
+    suspend fun markDawnCallsSynced()
+
+    @Query("UPDATE dawn_call_rsvps SET syncStatus = 'SYNCED' WHERE syncStatus = 'PENDING'")
+    suspend fun markDawnCallRsvpsSynced()
+
+    @Query("UPDATE route_reviews SET syncStatus = 'SYNCED' WHERE syncStatus = 'PENDING'")
+    suspend fun markRouteReviewsSynced()
+
+    @Transaction
+    suspend fun markAllPendingSynced() {
+        markCrewsSynced()
+        markCrewMembersSynced()
+        markDawnCallsSynced()
+        markDawnCallRsvpsSynced()
+        markRouteReviewsSynced()
+    }
 }

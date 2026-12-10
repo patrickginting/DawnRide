@@ -3,6 +3,7 @@ package com.example
 import android.app.Application
 import android.content.Context
 import com.example.data.local.DawnRideDatabase
+import com.example.data.repository.CommunityRepository
 import com.example.data.repository.OfflineMapRepository
 import com.example.data.repository.OpenMapRepository
 import com.example.data.repository.RideRepository
@@ -13,7 +14,8 @@ import com.example.domain.LocalMockBillingRepository
 import com.example.location.TrackingStateHolder
 
 class AppContainer(context: Context) {
-    private val database: DawnRideDatabase = DawnRideDatabase.getInstance(context)
+    private val appContext = context.applicationContext
+    private val database: DawnRideDatabase = DawnRideDatabase.getInstance(appContext)
 
     val riderRepository: RiderRepository = RiderRepository(database.riderDao())
     val vehicleRepository: VehicleRepository = VehicleRepository(
@@ -29,6 +31,14 @@ class AppContainer(context: Context) {
         riderRepository = riderRepository,
     )
     val offlineMapRepository: OfflineMapRepository = OfflineMapRepository(database.offlineMapDao())
+    val communityRepository: CommunityRepository = CommunityRepository(
+        communityDao = database.communityDao(),
+        riderRepository = riderRepository,
+        vehicleDao = database.vehicleDao(),
+        rideDao = database.rideDao(),
+        openMapDao = database.openMapDao(),
+        appContext = appContext,
+    )
     val billingRepository: BillingRepository = LocalMockBillingRepository(
         riderRepository = riderRepository,
         openMapRepository = openMapRepository,

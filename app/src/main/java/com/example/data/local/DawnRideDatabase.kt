@@ -7,11 +7,17 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.data.local.dao.CommunityDao
 import com.example.data.local.dao.OfflineMapDao
 import com.example.data.local.dao.OpenMapDao
 import com.example.data.local.dao.RideDao
 import com.example.data.local.dao.RiderDao
 import com.example.data.local.dao.VehicleDao
+import com.example.data.local.entity.CrewEntity
+import com.example.data.local.entity.CrewFavoriteRouteEntity
+import com.example.data.local.entity.CrewMemberEntity
+import com.example.data.local.entity.DawnCallEntity
+import com.example.data.local.entity.DawnCallRsvpEntity
 import com.example.data.local.entity.OfflineMapRegionEntity
 import com.example.data.local.entity.OpenMapEntity
 import com.example.data.local.entity.PurchaseEntity
@@ -19,6 +25,7 @@ import com.example.data.local.entity.RideEntity
 import com.example.data.local.entity.RiderEntity
 import com.example.data.local.entity.RouteHintEntity
 import com.example.data.local.entity.RoutePromotionEntity
+import com.example.data.local.entity.RouteReviewEntity
 import com.example.data.local.entity.TrackPointEntity
 import com.example.data.local.entity.VehicleEntity
 
@@ -33,8 +40,14 @@ import com.example.data.local.entity.VehicleEntity
         RoutePromotionEntity::class,
         PurchaseEntity::class,
         OfflineMapRegionEntity::class,
+        CrewEntity::class,
+        CrewMemberEntity::class,
+        CrewFavoriteRouteEntity::class,
+        DawnCallEntity::class,
+        DawnCallRsvpEntity::class,
+        RouteReviewEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -44,6 +57,7 @@ abstract class DawnRideDatabase : RoomDatabase() {
     abstract fun rideDao(): RideDao
     abstract fun openMapDao(): OpenMapDao
     abstract fun offlineMapDao(): OfflineMapDao
+    abstract fun communityDao(): CommunityDao
 
     companion object {
         private const val DATABASE_NAME = "dawnride.db"
@@ -84,6 +98,153 @@ abstract class DawnRideDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS crews (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL,
+                        description TEXT NOT NULL,
+                        inviteCode TEXT NOT NULL,
+                        founderRiderId TEXT NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        syncStatus TEXT NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_crews_inviteCode ON crews(inviteCode)",
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS crew_members (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        crewId INTEGER NOT NULL,
+                        riderId TEXT NOT NULL,
+                        displayName TEXT NOT NULL,
+                        vehicleName TEXT NOT NULL,
+                        vehicleColorIndex INTEGER NOT NULL,
+                        role TEXT NOT NULL,
+                        joinedAtMillis INTEGER NOT NULL,
+                        syncStatus TEXT NOT NULL,
+                        FOREIGN KEY(crewId) REFERENCES crews(id) ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_crew_members_crewId ON crew_members(crewId)",
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_crew_members_crewId_riderId ON crew_members(crewId, riderId)",
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS crew_favorite_routes (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        crewId INTEGER NOT NULL,
+                        title TEXT NOT NULL,
+                        sourceRideId INTEGER,
+                        openMapId INTEGER,
+                        distanceMeters REAL NOT NULL,
+                        addedByRiderId TEXT NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        FOREIGN KEY(crewId) REFERENCES crews(id) ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_crew_favorite_routes_crewId ON crew_favorite_routes(crewId)",
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS dawn_calls (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        crewId INTEGER NOT NULL,
+                        creatorRiderId TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        sourceRideId INTEGER,
+                        openMapId INTEGER,
+                        routeTitle TEXT NOT NULL,
+                        departureAtMillis INTEGER NOT NULL,
+                        quota INTEGER NOT NULL,
+                        meetingPointName TEXT NOT NULL,
+                        meetingLat REAL NOT NULL,
+                        meetingLon REAL NOT NULL,
+                        recurrenceRule TEXT NOT NULL,
+                        syncStatus TEXT NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        FOREIGN KEY(crewId) REFERENCES crews(id) ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_dawn_calls_crewId ON dawn_calls(crewId)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_dawn_calls_departureAtMillis ON dawn_calls(departureAtMillis)",
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS dawn_call_rsvps (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        dawnCallId INTEGER NOT NULL,
+                        riderId TEXT NOT NULL,
+                        riderName TEXT NOT NULL,
+                        vehicleId INTEGER NOT NULL,
+                        vehicleName TEXT NOT NULL,
+                        vehicleColorIndex INTEGER NOT NULL,
+                        status TEXT NOT NULL,
+                        rsvpAtMillis INTEGER NOT NULL,
+                        syncStatus TEXT NOT NULL,
+                        FOREIGN KEY(dawnCallId) REFERENCES dawn_calls(id) ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_dawn_call_rsvps_dawnCallId ON dawn_call_rsvps(dawnCallId)",
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_dawn_call_rsvps_dawnCallId_riderId ON dawn_call_rsvps(dawnCallId, riderId)",
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS route_reviews (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        dawnCallId INTEGER,
+                        sourceRideId INTEGER,
+                        openMapId INTEGER,
+                        routeTitle TEXT NOT NULL,
+                        reviewerRiderId TEXT NOT NULL,
+                        reviewerName TEXT NOT NULL,
+                        recordedRideId INTEGER NOT NULL,
+                        matchPercent REAL NOT NULL,
+                        isVerifiedFinisher INTEGER NOT NULL,
+                        rating INTEGER NOT NULL,
+                        comment TEXT NOT NULL,
+                        roadCondition TEXT NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        syncStatus TEXT NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_route_reviews_dawnCallId ON route_reviews(dawnCallId)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_route_reviews_sourceRideId ON route_reviews(sourceRideId)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_route_reviews_openMapId ON route_reviews(openMapId)",
+                )
+            }
+        }
+
         @Volatile
         private var instance: DawnRideDatabase? = null
 
@@ -94,7 +255,7 @@ abstract class DawnRideDatabase : RoomDatabase() {
                     DawnRideDatabase::class.java,
                     DATABASE_NAME,
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }

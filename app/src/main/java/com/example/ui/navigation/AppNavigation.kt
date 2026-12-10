@@ -21,9 +21,11 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.TwoWheeler
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.TwoWheeler
@@ -75,6 +77,9 @@ import com.example.ui.components.SidebarDestination
 import com.example.ui.components.ivoryFocusRing
 import com.example.ui.components.rememberReducedMotion
 import com.example.ui.screens.account.AccountScreen
+import com.example.ui.screens.community.CommunityScreen
+import com.example.ui.screens.community.CrewDetailScreen
+import com.example.ui.screens.community.DawnCallDetailScreen
 import com.example.ui.screens.dashboard.DashboardScreen
 import com.example.ui.screens.garage.GarageScreen
 import com.example.ui.screens.offlinemaps.OfflineMapsScreen
@@ -114,6 +119,15 @@ sealed interface AppRoute {
 
     @Serializable
     data object Garage : AppRoute
+
+    @Serializable
+    data object Community : AppRoute
+
+    @Serializable
+    data class CrewDetail(val crewId: Long) : AppRoute
+
+    @Serializable
+    data class DawnCallDetail(val dawnCallId: Long) : AppRoute
 
     @Serializable
     data object Plan : AppRoute
@@ -175,6 +189,13 @@ enum class TopLevelDestination(
         selectedIcon = Icons.Filled.Route,
         unselectedIcon = Icons.Outlined.Route,
         testTag = "nav_item_rides",
+    ),
+    COMMUNITY(
+        route = AppRoute.Community,
+        labelRes = R.string.nav_community,
+        selectedIcon = Icons.Filled.Groups,
+        unselectedIcon = Icons.Outlined.Groups,
+        testTag = "nav_item_community",
     ),
     GARAGE(
         route = AppRoute.Garage,
@@ -459,6 +480,39 @@ private fun AppNavHost(
         composable<AppRoute.Garage> {
             GarageScreen(
                 onUpgradeToPro = navigateToPlan,
+            )
+        }
+
+        composable<AppRoute.Community> {
+            CommunityScreen(
+                onOpenSidebar = onOpenSidebar,
+                onOpenCrewDetail = { crewId ->
+                    navController.navigate(AppRoute.CrewDetail(crewId = crewId))
+                },
+                onOpenDawnCallDetail = { dawnCallId ->
+                    navController.navigate(AppRoute.DawnCallDetail(dawnCallId = dawnCallId))
+                },
+                onUpgradeToPro = navigateToPlan,
+            )
+        }
+
+        composable<AppRoute.CrewDetail> { backStackEntry ->
+            val route: AppRoute.CrewDetail = backStackEntry.toRoute()
+            CrewDetailScreen(
+                crewId = route.crewId,
+                onBack = { navController.popBackStack() },
+                onOpenDawnCallDetail = { dawnCallId ->
+                    navController.navigate(AppRoute.DawnCallDetail(dawnCallId = dawnCallId))
+                },
+                onUpgradeToPro = navigateToPlan,
+            )
+        }
+
+        composable<AppRoute.DawnCallDetail> { backStackEntry ->
+            val route: AppRoute.DawnCallDetail = backStackEntry.toRoute()
+            DawnCallDetailScreen(
+                dawnCallId = route.dawnCallId,
+                onBack = { navController.popBackStack() },
             )
         }
 

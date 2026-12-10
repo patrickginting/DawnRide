@@ -159,6 +159,12 @@ fun PlanScreen(
                                     stringResource(R.string.plan_row_history_free),
                                 stringResource(R.string.plan_row_saved_limit_title) to
                                     stringResource(R.string.plan_row_saved_limit_free),
+                                stringResource(R.string.plan_row_crew_title) to
+                                    stringResource(R.string.plan_row_crew_free),
+                                stringResource(R.string.plan_row_dawn_call_title) to
+                                    stringResource(R.string.plan_row_dawn_call_free),
+                                stringResource(R.string.plan_row_review_title) to
+                                    stringResource(R.string.plan_row_review_free),
                             ),
                             modifier = Modifier
                                 .weight(1f)
@@ -184,6 +190,12 @@ fun PlanScreen(
                                     stringResource(R.string.plan_row_history_pro),
                                 stringResource(R.string.plan_row_saved_limit_title) to
                                     stringResource(R.string.plan_row_saved_limit_pro),
+                                stringResource(R.string.plan_row_crew_title) to
+                                    stringResource(R.string.plan_row_crew_pro),
+                                stringResource(R.string.plan_row_dawn_call_title) to
+                                    stringResource(R.string.plan_row_dawn_call_pro),
+                                stringResource(R.string.plan_row_review_title) to
+                                    stringResource(R.string.plan_row_review_pro),
                             ),
                             modifier = Modifier
                                 .weight(1f)

@@ -1,9 +1,10 @@
 <resources>
     <string name="app_name">DawnRide</string>
 
-    <!-- Navigation destinations (v4: 3 tabs + sidebar) -->
+    <!-- Navigation destinations (4 tabs + sidebar) -->
     <string name="nav_dashboard">Dashboard</string>
     <string name="nav_rides">Rides</string>
+    <string name="nav_community">Komunitas</string>
     <string name="nav_garage">Garage</string>
 
     <!-- Sidebar -->
@@ -22,6 +23,9 @@
     <!-- Screen titles -->
     <string name="screen_title_dashboard">Dashboard</string>
     <string name="screen_title_rides">Rides</string>
+    <string name="screen_title_community">Komunitas</string>
+    <string name="screen_title_crew_detail">Detail Crew</string>
+    <string name="screen_title_dawn_call_detail">Detail Dawn Call</string>
     <string name="screen_title_garage">Garage</string>
     <string name="screen_title_open_map_wizard">Open a Map</string>
     <string name="screen_title_purchased_map">Purchased Map</string>
@@ -96,6 +100,15 @@
     <string name="plan_row_saved_limit_title">Batas Rute Tersimpan</string>
     <string name="plan_row_saved_limit_free">Maksimal 20 rute (20 / 20)</string>
     <string name="plan_row_saved_limit_pro">Tanpa batas (&gt; 20 rute tersimpan)</string>
+    <string name="plan_row_crew_title">Komunitas (Crew)</string>
+    <string name="plan_row_crew_free">Gabung maksimal 1 Crew</string>
+    <string name="plan_row_crew_pro">Buat &amp; kelola Crew sendiri + gabung &gt; 1 Crew</string>
+    <string name="plan_row_dawn_call_title">Dawn Call &amp; Arsip</string>
+    <string name="plan_row_dawn_call_free">RSVP tanpa batas + arsip 30 hari</string>
+    <string name="plan_row_dawn_call_pro">Jadwal rutin berulang + arsip tanpa batas waktu</string>
+    <string name="plan_row_review_title">Ulasan Rute Terverifikasi GPS</string>
+    <string name="plan_row_review_free">Ya (Verified Finisher ≥ 70%)</string>
+    <string name="plan_row_review_pro">Ya (Verified Finisher ≥ 70%)</string>
 
     <!-- Location Foreground Service notification -->
     <string name="tracking_channel_name">Ride tracking</string>
@@ -220,4 +233,13 @@
     <string name="offline_retry_download">Retry download</string>
     <string name="offline_download_complete_toast">Offline map download complete</string>
     <string name="offline_download_failed_toast">Offline map download failed</string>
+
+    <!-- Community (Crew, Dawn Call, GPS-Verified Route Review) -->
+    <string name="community_tab_crew">Crew</string>
+    <string name="community_tab_dawn_call">Dawn Call</string>
+    <string name="community_tab_reviews">Ulasan</string>
+    <string name="community_join_crew">Gabung Crew</string>
+    <string name="community_create_crew">Buat Crew</string>
+    <string name="community_create_dawn_call">Buat Dawn Call</string>
+    <string name="community_verified_finisher">Verified Finisher</string>
 </resources>

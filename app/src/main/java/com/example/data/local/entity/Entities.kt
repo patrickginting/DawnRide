@@ -220,3 +220,177 @@ data class OfflineMapRegionEntity(
     val progressPercent: Int = 0,
     val updatedAtMillis: Long,
 )
+
+@Entity(
+    tableName = "crews",
+    indices = [Index(value = ["inviteCode"], unique = true)],
+)
+data class CrewEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val description: String,
+    val inviteCode: String,
+    val founderRiderId: String,
+    val createdAtMillis: Long,
+    val syncStatus: CommunitySyncStatus = CommunitySyncStatus.PENDING,
+)
+
+@Entity(
+    tableName = "crew_members",
+    foreignKeys = [
+        ForeignKey(
+            entity = CrewEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["crewId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index(value = ["crewId"]),
+        Index(value = ["crewId", "riderId"], unique = true),
+    ],
+)
+data class CrewMemberEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val crewId: Long,
+    val riderId: String,
+    val displayName: String,
+    val vehicleName: String,
+    val vehicleColorIndex: Int,
+    val role: CrewRole,
+    val joinedAtMillis: Long,
+    val syncStatus: CommunitySyncStatus = CommunitySyncStatus.PENDING,
+)
+
+@Entity(
+    tableName = "crew_favorite_routes",
+    foreignKeys = [
+        ForeignKey(
+            entity = CrewEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["crewId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["crewId"])],
+)
+data class CrewFavoriteRouteEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val crewId: Long,
+    val title: String,
+    val sourceRideId: Long? = null,
+    val openMapId: Long? = null,
+    val distanceMeters: Double,
+    val addedByRiderId: String,
+    val createdAtMillis: Long,
+)
+
+@Entity(
+    tableName = "dawn_calls",
+    foreignKeys = [
+        ForeignKey(
+            entity = CrewEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["crewId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index(value = ["crewId"]),
+        Index(value = ["departureAtMillis"]),
+    ],
+)
+data class DawnCallEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val crewId: Long,
+    val creatorRiderId: String,
+    val title: String,
+    val sourceRideId: Long? = null,
+    val openMapId: Long? = null,
+    val routeTitle: String,
+    val departureAtMillis: Long,
+    val quota: Int,
+    val meetingPointName: String,
+    val meetingLat: Double,
+    val meetingLon: Double,
+    val recurrenceRule: RecurrenceRule = RecurrenceRule.NONE,
+    val syncStatus: CommunitySyncStatus = CommunitySyncStatus.PENDING,
+    val createdAtMillis: Long,
+)
+
+@Entity(
+    tableName = "dawn_call_rsvps",
+    foreignKeys = [
+        ForeignKey(
+            entity = DawnCallEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["dawnCallId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index(value = ["dawnCallId"]),
+        Index(value = ["dawnCallId", "riderId"], unique = true),
+    ],
+)
+data class DawnCallRsvpEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val dawnCallId: Long,
+    val riderId: String,
+    val riderName: String,
+    val vehicleId: Long,
+    val vehicleName: String,
+    val vehicleColorIndex: Int,
+    val status: RsvpStatus,
+    val rsvpAtMillis: Long,
+    val syncStatus: CommunitySyncStatus = CommunitySyncStatus.PENDING,
+)
+
+@Entity(
+    tableName = "route_reviews",
+    indices = [
+        Index(value = ["dawnCallId"]),
+        Index(value = ["sourceRideId"]),
+        Index(value = ["openMapId"]),
+    ],
+)
+data class RouteReviewEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val dawnCallId: Long? = null,
+    val sourceRideId: Long? = null,
+    val openMapId: Long? = null,
+    val routeTitle: String,
+    val reviewerRiderId: String,
+    val reviewerName: String,
+    val recordedRideId: Long,
+    val matchPercent: Double,
+    val isVerifiedFinisher: Boolean,
+    val rating: Int,
+    val comment: String,
+    val roadCondition: RoadConditionTag,
+    val createdAtMillis: Long,
+    val syncStatus: CommunitySyncStatus = CommunitySyncStatus.PENDING,
+)
+
+data class CrewWithDetails(
+    @Embedded val crew: CrewEntity,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "crewId",
+    )
+    val members: List<CrewMemberEntity>,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "crewId",
+    )
+    val favoriteRoutes: List<CrewFavoriteRouteEntity>,
+)
+
+data class DawnCallWithRsvps(
+    @Embedded val dawnCall: DawnCallEntity,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "dawnCallId",
+    )
+    val rsvps: List<DawnCallRsvpEntity>,
+)

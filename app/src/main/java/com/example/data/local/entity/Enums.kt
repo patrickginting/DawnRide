@@ -24,3 +24,36 @@ enum class PromotionStatus {
     EXPIRED,
     CANCELLED,
 }
+
+enum class CrewRole {
+    ADMIN,
+    MEMBER,
+}
+
+enum class RsvpStatus {
+    GOING,
+    CANCELLED,
+}
+
+enum class RecurrenceRule {
+    NONE,
+    WEEKLY,
+    BIWEEKLY,
+    MONTHLY,
+}
+
+enum class RoadConditionTag {
+    SMOOTH,
+    WET,
+    GRAVEL,
+    POTHOLE,
+    HEAVY_TRAFFIC,
+    SCENIC,
+}
+
+enum class CommunitySyncStatus {
+    LOCAL_ONLY,
+    PENDING,
+    SYNCED,
+    FAILED,
+}
