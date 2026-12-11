@@ -20,9 +20,11 @@ import com.example.data.local.entity.VehicleEntity
 import com.example.data.worker.RideBackupWorker
 import com.example.domain.PlanEntitlement
 import com.example.domain.PlanEntitlementResolver
+import com.example.domain.RouteComparator
 import com.example.location.ActiveRideState
 import com.example.location.PendingRideQuotaState
 import com.example.location.TrackingStatus
+import com.example.ui.components.RideShareCardData
 import com.example.ui.navigation.RidesTab
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
@@ -99,6 +101,7 @@ data class RidesUiState(
     val pendingPurchase: OpenMapListingItem? = null,
     val isProcessingPayment: Boolean = false,
     val paymentError: String? = null,
+    val activeShareCard: RideShareCardData? = null,
 ) {
     val livePoints: List<TrackPointEntity>
         get() = liveState.livePoints
@@ -131,6 +134,7 @@ class RidesViewModel(
     private val pendingPurchase = MutableStateFlow<OpenMapListingItem?>(null)
     private val isProcessingPayment = MutableStateFlow(false)
     private val paymentError = MutableStateFlow<String?>(null)
+    private val activeShareCard = MutableStateFlow<RideShareCardData?>(null)
 
     private val trackingStateHolder = container.trackingStateHolder
 
@@ -287,7 +291,8 @@ class RidesViewModel(
         mapFlagsFlow,
         listMetaFlow,
         quotaAndPaymentFlow,
-    ) { core, mapFlags, listMeta, qp ->
+        activeShareCard,
+    ) { core, mapFlags, listMeta, qp, shareCard ->
         val activeVehicle = core.vehicles.firstOrNull { it.isActive } ?: core.vehicles.firstOrNull()
         val focusedRide = mapFlags.focusedRideId?.let { id ->
             core.ridesWithPoints.firstOrNull { it.ride.id == id }
@@ -320,6 +325,7 @@ class RidesViewModel(
             pendingPurchase = qp.pendingPurchase,
             isProcessingPayment = qp.isProcessingPayment,
             paymentError = qp.paymentError,
+            activeShareCard = shareCard,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -453,6 +459,65 @@ class RidesViewModel(
                 isProcessingPayment.value = false
             }
         }
+    }
+
+    fun openShareCardForRide(rideId: Long) {
+        viewModelScope.launch {
+            val rideWithPoints = container.rideRepository.getRideWithPoints(rideId) ?: return@launch
+            val ride = rideWithPoints.ride
+            val points = rideWithPoints.points
+            val rider = container.riderRepository.getRiderOrDefault(ride.riderId)
+
+            val durationMillis = RouteComparator.computeDurationMillis(ride.startedAtMillis, ride.endedAtMillis)
+            val distanceMeters = RouteComparator.calculateTotalDistanceMeters(points)
+            val avgSpeedKmh = RouteComparator.computeAvgSpeedKmh(distanceMeters, durationMillis)
+
+            val ownedMap = container.openMapRepository.getOpenMapBySourceRideId(rideId)
+            val attempts = container.openMapRepository.getAttemptsForRide(rideId)
+            val linkedAttempt = attempts.firstOrNull { it.openMapId == ownedMap?.id }
+                ?: attempts.firstOrNull { it.isVerifiedFinisher }
+                ?: attempts.firstOrNull()
+            val openMap = ownedMap ?: linkedAttempt?.let {
+                container.openMapRepository.getOpenMapById(it.openMapId)
+            }
+
+            var rank: Int? = null
+            var isVerifiedFinisher = false
+            if (openMap != null) {
+                val leaderboard = container.openMapRepository.getLeaderboardSnapshot(openMap.id)
+                val targetIndex = if (linkedAttempt != null) {
+                    leaderboard.indexOfFirst { it.id == linkedAttempt.id }
+                } else {
+                    leaderboard.indexOfFirst { it.riderId == ride.riderId }
+                }
+                if (targetIndex >= 0) {
+                    rank = targetIndex + 1
+                    isVerifiedFinisher = leaderboard[targetIndex].isVerifiedFinisher
+                }
+            }
+
+            activeShareCard.value = RideShareCardData(
+                rideId = ride.id,
+                rideTitle = "${ride.vehicleName} Ride",
+                riderName = rider.displayName,
+                vehicleName = ride.vehicleName,
+                vehicleColorIndex = ride.vehicleColorIndex,
+                points = points,
+                durationMillis = durationMillis,
+                distanceMeters = distanceMeters,
+                avgSpeedKmh = avgSpeedKmh,
+                hasNewRoads = ride.hasNewRoads,
+                openMapId = openMap?.id,
+                openMapCode = openMap?.let { RouteComparator.formatOpenMapCode(it.id) },
+                openMapTitle = openMap?.title,
+                rank = rank,
+                isVerifiedFinisher = isVerifiedFinisher,
+            )
+        }
+    }
+
+    fun dismissShareCard() {
+        activeShareCard.value = null
     }
 
     private data class CoreSnapshot(

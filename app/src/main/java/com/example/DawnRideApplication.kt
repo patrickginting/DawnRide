@@ -25,10 +25,12 @@ class AppContainer(context: Context) {
     val rideRepository: RideRepository = RideRepository(
         rideDao = database.rideDao(),
         riderRepository = riderRepository,
+        openMapDao = database.openMapDao(),
     )
     val openMapRepository: OpenMapRepository = OpenMapRepository(
         openMapDao = database.openMapDao(),
         riderRepository = riderRepository,
+        rideDao = database.rideDao(),
     )
     val offlineMapRepository: OfflineMapRepository = OfflineMapRepository(database.offlineMapDao())
     val communityRepository: CommunityRepository = CommunityRepository(

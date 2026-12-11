@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetScaffold
@@ -104,6 +105,7 @@ import com.example.ui.components.DawnRideLoadingSkeleton
 import com.example.ui.components.DawnRideMapView
 import com.example.ui.components.DawnRidePrimaryButton
 import com.example.ui.components.DawnRideSecondaryButton
+import com.example.ui.components.RideShareCardSheet
 import com.example.ui.components.ivoryFocusRing
 import com.example.ui.navigation.RidesNavRequest
 import com.example.ui.navigation.RidesTab
@@ -137,6 +139,7 @@ fun RidesScreen(
     onOpenPurchasedMap: (Long) -> Unit,
     onUpgradeToPro: () -> Unit,
     modifier: Modifier = Modifier,
+    onPublishRideToOpenMaps: (Long) -> Unit = {},
     pendingNavRequest: RidesNavRequest? = null,
     onConsumeNavRequest: () -> Unit = {},
 ) {
@@ -410,6 +413,17 @@ fun RidesScreen(
         }
     }
 
+    uiState.activeShareCard?.let { shareData ->
+        RideShareCardSheet(
+            data = shareData,
+            onDismiss = viewModel::dismissShareCard,
+            onPublishToOpenMaps = { rideId ->
+                viewModel.dismissShareCard()
+                onPublishRideToOpenMaps(rideId)
+            },
+        )
+    }
+
     BottomSheetScaffold(
         modifier = modifier.fillMaxSize(),
         scaffoldState = scaffoldState,
@@ -494,6 +508,7 @@ fun RidesScreen(
                             viewModel.setFocusedRideId(rideId)
                             coroutineScope.launch { sheetState.partialExpand() }
                         },
+                        onShareRide = viewModel::openShareCardForRide,
                         onUpgradeToPro = onUpgradeToPro,
                         onRetryLoad = viewModel::retryLoad,
                         onRetryBackup = viewModel::retryBackup,
@@ -913,6 +928,7 @@ private fun LiveTrackTabContent(
 private fun MyRidesTabContent(
     uiState: RidesUiState,
     onOpenRideOnMap: (Long) -> Unit,
+    onShareRide: (Long) -> Unit,
     onUpgradeToPro: () -> Unit,
     onRetryLoad: () -> Unit,
     onRetryBackup: () -> Unit,
@@ -1133,6 +1149,7 @@ private fun MyRidesTabContent(
                             showBackupStatus = uiState.entitlement.canUseCloudBackup,
                             isDeleteSelectionMode = uiState.isDeleteSelectionMode,
                             isSelectedForDelete = isSelected,
+                            onShareClick = { onShareRide(ride.id) },
                             onClick = {
                                 if (uiState.isDeleteSelectionMode) {
                                     onToggleRideSelection(ride.id)
@@ -1354,6 +1371,7 @@ private fun RideHistoryCard(
     showBackupStatus: Boolean,
     isDeleteSelectionMode: Boolean,
     isSelectedForDelete: Boolean,
+    onShareClick: () -> Unit,
     onClick: () -> Unit,
 ) {
     val dateFormatter = remember {
@@ -1447,18 +1465,37 @@ private fun RideHistoryCard(
                 )
             }
 
-            if (showBackupStatus) {
-                val backupLabel = when (ride.backupStatus) {
-                    BackupStatus.SYNCED -> stringResource(R.string.rides_backup_synced)
-                    BackupStatus.PENDING -> stringResource(R.string.rides_backup_pending)
-                    BackupStatus.FAILED -> stringResource(R.string.rides_backup_failed)
-                    BackupStatus.LOCAL_ONLY -> stringResource(R.string.rides_backup_local)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (showBackupStatus) {
+                    val backupLabel = when (ride.backupStatus) {
+                        BackupStatus.SYNCED -> stringResource(R.string.rides_backup_synced)
+                        BackupStatus.PENDING -> stringResource(R.string.rides_backup_pending)
+                        BackupStatus.FAILED -> stringResource(R.string.rides_backup_failed)
+                        BackupStatus.LOCAL_ONLY -> stringResource(R.string.rides_backup_local)
+                    }
+                    Text(
+                        text = backupLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextSecondary,
+                    )
                 }
-                Text(
-                    text = backupLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = TextSecondary,
-                )
+                if (!isDeleteSelectionMode) {
+                    IconButton(
+                        onClick = onShareClick,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("ride_share_button_${ride.id}"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Share,
+                            contentDescription = stringResource(R.string.action_share_ride),
+                            tint = AccentCrimson,
+                        )
+                    }
+                }
             }
         }
     }

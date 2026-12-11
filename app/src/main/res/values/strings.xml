@@ -221,6 +221,30 @@
     <string name="purchased_map_loading">Loading the route</string>
     <string name="purchased_map_error">Could not load the map or its hints</string>
     <string name="purchased_map_hints_heading">Hints along the route</string>
+    <string name="purchased_map_leaderboard_heading">Route Leaderboard (Top Riders)</string>
+    <string name="purchased_map_leaderboard_empty">Belum ada catatan rekor finisher pada rute ini.</string>
+    <string name="purchased_map_leaderboard_error">Gagal memuat leaderboard rute.</string>
+    <string name="purchased_map_share_record">Share Record</string>
+    <string name="leaderboard_your_best">Your Best</string>
+    <string name="leaderboard_verified_chip">VERIFIED</string>
+
+    <!-- Ride Share Card -->
+    <string name="share_card_sheet_title">Share Ride Card</string>
+    <string name="share_card_mode_transparent">Transparent Sticker</string>
+    <string name="share_card_mode_obsidian">Obsidian Card</string>
+    <string name="share_card_ink_light">Light Ink</string>
+    <string name="share_card_ink_dark">Dark Ink</string>
+    <string name="share_card_action_ig_story">Share to IG Story</string>
+    <string name="share_card_action_share_image">Share Image</string>
+    <string name="share_card_action_save_png">Save PNG</string>
+    <string name="share_card_action_publish_open_maps">Publish ke Open Maps</string>
+    <string name="share_card_publish_prompt_title">Jual Rute &amp; Buka Tantangan Rekor</string>
+    <string name="share_card_publish_prompt_body">Publikasikan rute ini ke Open Maps agar rider lain dapat membeli jalur dan memecahkan rekor waktumu.</string>
+    <string name="share_card_challenge_callout">Beat this record on DawnRide</string>
+    <string name="share_card_saved_to_gallery">PNG tersimpan di Pictures/DawnRide</string>
+    <string name="share_card_export_failed">Gagal mengekspor gambar Share Card</string>
+    <string name="action_share_ride">Bagikan perjalanan</string>
+    <string name="action_close">Tutup</string>
 
     <!-- Offline Maps -->
     <string name="offline_pro_description">Download a vector map of a local area for sunmori or remote rides with little or no internet signal.</string>

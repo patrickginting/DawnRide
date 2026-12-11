@@ -17,12 +17,14 @@ import com.example.data.local.entity.PurchaseEntity
 import com.example.data.local.entity.RideEntity
 import com.example.data.local.entity.RideWithPoints
 import com.example.data.local.entity.RiderEntity
+import com.example.data.local.entity.RouteAttemptEntity
 import com.example.data.local.entity.RouteHintEntity
 import com.example.data.local.entity.RoutePromotionEntity
 import com.example.data.local.entity.TrackPointEntity
 import com.example.data.local.entity.VehicleEntity
 import com.example.domain.PlanEntitlementResolver
 import com.example.domain.PromotionQuote
+import com.example.domain.RouteComparator
 import com.example.location.PendingCompletedRide
 import com.example.location.TrackingStateHolder
 import com.example.ui.theme.MapColors
@@ -212,6 +214,7 @@ sealed interface SaveRideOutcome {
 class RideRepository(
     private val rideDao: RideDao,
     private val riderRepository: RiderRepository,
+    private val openMapDao: OpenMapDao? = null,
 ) {
     fun freeCutoffMillis(nowMillis: Long = System.currentTimeMillis()): Long =
         nowMillis - TimeUnit.DAYS.toMillis(RiderDefaults.FREE_HISTORY_DAYS)
@@ -334,7 +337,61 @@ class RideRepository(
             hasNewRoads = hasNewRoads,
             backupStatus = backupStatus,
         )
-        return rideDao.saveCompletedRide(ride, points)
+        val savedRideId = rideDao.saveCompletedRide(ride, points)
+        recordMatchingRouteAttempts(
+            savedRideId = savedRideId,
+            ride = ride,
+            points = points,
+        )
+        return savedRideId
+    }
+
+    private suspend fun recordMatchingRouteAttempts(
+        savedRideId: Long,
+        ride: RideEntity,
+        points: List<TrackPointEntity>,
+    ) {
+        val dao = openMapDao ?: return
+        if (points.isEmpty()) return
+
+        val accessibleMaps = dao.getAccessibleOpenMapsForRider(ride.riderId)
+        if (accessibleMaps.isEmpty()) return
+
+        val rider = riderRepository.getRiderOrDefault(ride.riderId)
+        val durationMillis = RouteComparator.computeDurationMillis(ride.startedAtMillis, ride.endedAtMillis)
+        val distanceMeters = RouteComparator.calculateTotalDistanceMeters(points)
+        val avgSpeedKmh = RouteComparator.computeAvgSpeedKmh(distanceMeters, durationMillis)
+
+        for (openMap in accessibleMaps) {
+            if (dao.getAttemptByOpenMapAndRide(openMap.id, savedRideId) != null) continue
+            val referenceRide = rideDao.getRideWithPoints(openMap.sourceRideId) ?: continue
+            if (referenceRide.points.isEmpty()) continue
+
+            val verification = RouteComparator.verifyTrackAgainstReference(
+                referencePoints = referenceRide.points,
+                recordedPoints = points,
+                toleranceMeters = RouteComparator.DEFAULT_VERIFICATION_TOLERANCE_METERS,
+                thresholdPercent = RouteComparator.VERIFIED_FINISHER_THRESHOLD_PERCENT,
+            )
+            if (verification.matchedReferencePoints > 0) {
+                dao.insertRouteAttempt(
+                    RouteAttemptEntity(
+                        openMapId = openMap.id,
+                        rideId = savedRideId,
+                        riderId = ride.riderId,
+                        riderName = rider.displayName,
+                        vehicleName = ride.vehicleName,
+                        vehicleColorIndex = ride.vehicleColorIndex,
+                        durationMillis = durationMillis,
+                        distanceMeters = distanceMeters,
+                        avgSpeedKmh = avgSpeedKmh,
+                        matchPercent = verification.matchPercent,
+                        isVerifiedFinisher = verification.isVerifiedFinisher,
+                        recordedAtMillis = ride.endedAtMillis ?: ride.startedAtMillis,
+                    ),
+                )
+            }
+        }
     }
 
     suspend fun deleteRide(rideId: Long) {
@@ -395,6 +452,7 @@ class RideRepository(
 class OpenMapRepository(
     private val openMapDao: OpenMapDao,
     private val riderRepository: RiderRepository? = null,
+    private val rideDao: RideDao? = null,
 ) {
     fun observeAllOpenMaps(): Flow<List<OpenMapWithHints>> =
         openMapDao.observeAllOpenMapsWithHints()
@@ -446,8 +504,57 @@ class OpenMapRepository(
             appTaxAmount = appTaxAmount,
             createdAtMillis = System.currentTimeMillis(),
         )
-        return openMapDao.publishOpenMap(openMap, hints)
+        val openMapId = openMapDao.publishOpenMap(openMap, hints)
+        val sourceRide = rideDao?.getRideWithPoints(sourceRideId)
+        if (sourceRide != null) {
+            val durationMillis = RouteComparator.computeDurationMillis(
+                startedAtMillis = sourceRide.ride.startedAtMillis,
+                endedAtMillis = sourceRide.ride.endedAtMillis,
+            )
+            val distanceMeters = RouteComparator.calculateTotalDistanceMeters(sourceRide.points)
+            val avgSpeedKmh = RouteComparator.computeAvgSpeedKmh(distanceMeters, durationMillis)
+            openMapDao.insertRouteAttempt(
+                RouteAttemptEntity(
+                    openMapId = openMapId,
+                    rideId = sourceRideId,
+                    riderId = openerRiderId,
+                    riderName = openerName,
+                    vehicleName = sourceRide.ride.vehicleName,
+                    vehicleColorIndex = sourceRide.ride.vehicleColorIndex,
+                    durationMillis = durationMillis,
+                    distanceMeters = distanceMeters,
+                    avgSpeedKmh = avgSpeedKmh,
+                    matchPercent = 100.0,
+                    isVerifiedFinisher = true,
+                    recordedAtMillis = sourceRide.ride.endedAtMillis ?: sourceRide.ride.startedAtMillis,
+                ),
+            )
+        }
+        return openMapId
     }
+
+    fun observeLeaderboard(openMapId: Long): Flow<List<RouteAttemptEntity>> =
+        openMapDao.getLeaderboardForOpenMap(openMapId)
+
+    suspend fun getLeaderboardSnapshot(openMapId: Long): List<RouteAttemptEntity> =
+        openMapDao.getLeaderboardSnapshotForOpenMap(openMapId)
+
+    suspend fun getBestAttemptForRider(
+        openMapId: Long,
+        riderId: String = RiderDefaults.LOCAL_RIDER_ID,
+    ): RouteAttemptEntity? = openMapDao.getBestAttemptForRider(openMapId, riderId)
+
+    suspend fun getOpenMapBySourceRideId(sourceRideId: Long): OpenMapEntity? =
+        openMapDao.getOpenMapBySourceRideId(sourceRideId)
+
+    suspend fun getOpenMapById(openMapId: Long): OpenMapEntity? =
+        openMapDao.getOpenMapByIdSnapshot(openMapId)
+
+    suspend fun getAttemptsForRide(rideId: Long): List<RouteAttemptEntity> =
+        openMapDao.getAttemptsForRide(rideId)
+
+    suspend fun insertRouteAttempt(attempt: RouteAttemptEntity): Long =
+        openMapDao.insertRouteAttempt(attempt)
 
     suspend fun promoteOpenMap(
         openMapId: Long,

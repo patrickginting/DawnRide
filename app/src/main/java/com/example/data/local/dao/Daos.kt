@@ -25,6 +25,7 @@ import com.example.data.local.entity.PurchaseEntity
 import com.example.data.local.entity.RideEntity
 import com.example.data.local.entity.RideWithPoints
 import com.example.data.local.entity.RiderEntity
+import com.example.data.local.entity.RouteAttemptEntity
 import com.example.data.local.entity.RouteHintEntity
 import com.example.data.local.entity.RoutePromotionEntity
 import com.example.data.local.entity.RouteReviewEntity
@@ -102,6 +103,9 @@ interface RideDao {
     // Pro tier: lifetime route history
     @Query("SELECT * FROM rides WHERE riderId = :riderId ORDER BY startedAtMillis DESC")
     fun observeAllRides(riderId: String): Flow<List<RideEntity>>
+
+    @Query("SELECT * FROM rides WHERE riderId = :riderId ORDER BY startedAtMillis DESC")
+    suspend fun getAllRidesSnapshot(riderId: String): List<RideEntity>
 
     // Free tier: local history filtered to the last 30 days
     @Query(
@@ -263,6 +267,57 @@ interface OpenMapDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPurchase(purchase: PurchaseEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRouteAttempt(attempt: RouteAttemptEntity): Long
+
+    @Query(
+        "SELECT * FROM route_attempts WHERE openMapId = :openMapId " +
+            "ORDER BY isVerifiedFinisher DESC, durationMillis ASC, recordedAtMillis ASC",
+    )
+    fun getLeaderboardForOpenMap(openMapId: Long): Flow<List<RouteAttemptEntity>>
+
+    @Query(
+        "SELECT * FROM route_attempts WHERE openMapId = :openMapId " +
+            "ORDER BY isVerifiedFinisher DESC, durationMillis ASC, recordedAtMillis ASC",
+    )
+    suspend fun getLeaderboardSnapshotForOpenMap(openMapId: Long): List<RouteAttemptEntity>
+
+    @Query(
+        "SELECT * FROM route_attempts WHERE openMapId = :openMapId AND riderId = :riderId " +
+            "ORDER BY isVerifiedFinisher DESC, durationMillis ASC, recordedAtMillis ASC LIMIT 1",
+    )
+    suspend fun getBestAttemptForRider(openMapId: Long, riderId: String): RouteAttemptEntity?
+
+    @Query(
+        "SELECT * FROM route_attempts WHERE openMapId = :openMapId AND rideId = :rideId LIMIT 1",
+    )
+    suspend fun getAttemptByOpenMapAndRide(openMapId: Long, rideId: Long): RouteAttemptEntity?
+
+    @Query(
+        "SELECT * FROM route_attempts WHERE rideId = :rideId " +
+            "ORDER BY isVerifiedFinisher DESC, matchPercent DESC, durationMillis ASC",
+    )
+    suspend fun getAttemptsForRide(rideId: Long): List<RouteAttemptEntity>
+
+    @Query("SELECT * FROM open_maps WHERE sourceRideId = :sourceRideId LIMIT 1")
+    suspend fun getOpenMapBySourceRideId(sourceRideId: Long): OpenMapEntity?
+
+    @Query("SELECT * FROM open_maps WHERE id = :openMapId LIMIT 1")
+    suspend fun getOpenMapByIdSnapshot(openMapId: Long): OpenMapEntity?
+
+    @Query(
+        "SELECT DISTINCT om.* FROM open_maps om " +
+            "LEFT JOIN purchases p ON p.openMapId = om.id AND p.buyerRiderId = :riderId " +
+            "WHERE om.openerRiderId = :riderId OR p.id IS NOT NULL",
+    )
+    suspend fun getAccessibleOpenMapsForRider(riderId: String): List<OpenMapEntity>
+
+    @Query("SELECT COUNT(*) FROM open_maps")
+    suspend fun getOpenMapCount(): Int
+
+    @Query("SELECT COUNT(*) FROM route_attempts WHERE openMapId = :openMapId")
+    suspend fun getAttemptCountForOpenMap(openMapId: Long): Int
 }
 
 @Dao

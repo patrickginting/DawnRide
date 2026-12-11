@@ -394,3 +394,40 @@ data class DawnCallWithRsvps(
     )
     val rsvps: List<DawnCallRsvpEntity>,
 )
+
+@Entity(
+    tableName = "route_attempts",
+    foreignKeys = [
+        ForeignKey(
+            entity = OpenMapEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["openMapId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = RideEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["rideId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index(value = ["openMapId"]),
+        Index(value = ["rideId"]),
+    ],
+)
+data class RouteAttemptEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val openMapId: Long,
+    val rideId: Long,
+    val riderId: String,
+    val riderName: String,
+    val vehicleName: String,
+    val vehicleColorIndex: Int,
+    val durationMillis: Long,
+    val distanceMeters: Double,
+    val avgSpeedKmh: Double,
+    val matchPercent: Double,
+    val isVerifiedFinisher: Boolean,
+    val recordedAtMillis: Long,
+)

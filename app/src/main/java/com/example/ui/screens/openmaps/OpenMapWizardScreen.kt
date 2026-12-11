@@ -81,11 +81,13 @@ fun OpenMapWizardScreen(
     onBack: () -> Unit,
     onPublished: () -> Unit,
     modifier: Modifier = Modifier,
+    preselectedRideId: Long? = null,
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as DawnRideApplication
     val viewModel: OpenMapWizardViewModel = viewModel(
-        factory = OpenMapWizardViewModel.Factory(app.container),
+        key = "open_map_wizard_${preselectedRideId ?: "none"}",
+        factory = OpenMapWizardViewModel.Factory(app.container, preselectedRideId),
     )
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()

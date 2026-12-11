@@ -145,7 +145,7 @@ sealed interface AppRoute {
     data object OfflineMaps : AppRoute
 
     @Serializable
-    data object OpenMapWizard : AppRoute
+    data class OpenMapWizard(val preselectedRideId: Long? = null) : AppRoute
 
     @Serializable
     data class PurchasedMap(val openMapId: Long) : AppRoute
@@ -451,7 +451,7 @@ private fun AppNavHost(
                     onNavigateToRides(tab, focusRideId)
                 },
                 onOpenOfflineMaps = { navController.navigate(AppRoute.OfflineMaps) },
-                onStartOpenMapWizard = { navController.navigate(AppRoute.OpenMapWizard) },
+                onStartOpenMapWizard = { navController.navigate(AppRoute.OpenMapWizard()) },
                 onOpenPurchasedMap = { mapId ->
                     navController.navigate(AppRoute.PurchasedMap(openMapId = mapId))
                 },
@@ -469,7 +469,10 @@ private fun AppNavHost(
                 onConsumeNavRequest = onConsumeRidesNavRequest,
                 onOpenSidebar = onOpenSidebar,
                 onOpenOfflineMaps = { navController.navigate(AppRoute.OfflineMaps) },
-                onStartOpenMapWizard = { navController.navigate(AppRoute.OpenMapWizard) },
+                onStartOpenMapWizard = { navController.navigate(AppRoute.OpenMapWizard()) },
+                onPublishRideToOpenMaps = { rideId ->
+                    navController.navigate(AppRoute.OpenMapWizard(preselectedRideId = rideId))
+                },
                 onOpenPurchasedMap = { mapId ->
                     navController.navigate(AppRoute.PurchasedMap(openMapId = mapId))
                 },
@@ -526,7 +529,7 @@ private fun AppNavHost(
         composable<AppRoute.PromoteRoute> {
             PromoteRouteScreen(
                 onBack = { navController.popBackStack() },
-                onStartPublishMap = { navController.navigate(AppRoute.OpenMapWizard) },
+                onStartPublishMap = { navController.navigate(AppRoute.OpenMapWizard()) },
                 onUpgradeToPro = navigateToPlan,
                 onPromotionActivated = {
                     onNavigateToRides(RidesTab.OPEN_MAPS, null)
@@ -556,8 +559,12 @@ private fun AppNavHost(
             )
         }
 
-        composable<AppRoute.OpenMapWizard> {
+        composable<AppRoute.OpenMapWizard>(
+            typeMap = mapOf(typeOf<Long?>() to NullableLongNavType),
+        ) { backStackEntry ->
+            val route: AppRoute.OpenMapWizard = backStackEntry.toRoute()
             OpenMapWizardScreen(
+                preselectedRideId = route.preselectedRideId,
                 onBack = { navController.popBackStack() },
                 onPublished = { navController.popBackStack() },
             )

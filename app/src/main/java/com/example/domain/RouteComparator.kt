@@ -126,6 +126,19 @@ object RouteComparator {
         return String.format(Locale.US, "%.2f km", km)
     }
 
+    fun computeDurationMillis(startedAtMillis: Long, endedAtMillis: Long?): Long =
+        ((endedAtMillis ?: startedAtMillis) - startedAtMillis).coerceAtLeast(1_000L)
+
+    fun computeAvgSpeedKmh(distanceMeters: Double, durationMillis: Long): Double {
+        if (durationMillis <= 0L || distanceMeters <= 0.0) return 0.0
+        val km = distanceMeters / 1000.0
+        val hours = durationMillis.toDouble() / 3_600_000.0
+        return if (hours > 0.0) km / hours else 0.0
+    }
+
+    fun formatOpenMapCode(openMapId: Long): String =
+        "DR-OM-${openMapId.toString().padStart(3, '0')}"
+
     fun haversineMeters(
         lat1: Double,
         lon1: Double,

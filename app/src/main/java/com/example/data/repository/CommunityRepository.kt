@@ -15,10 +15,14 @@ import com.example.data.local.entity.CrewWithDetails
 import com.example.data.local.entity.DawnCallEntity
 import com.example.data.local.entity.DawnCallRsvpEntity
 import com.example.data.local.entity.DawnCallWithRsvps
+import com.example.data.local.entity.OpenMapEntity
+import com.example.data.local.entity.PurchaseEntity
 import com.example.data.local.entity.RecurrenceRule
 import com.example.data.local.entity.RideEntity
 import com.example.data.local.entity.RideWithPoints
 import com.example.data.local.entity.RoadConditionTag
+import com.example.data.local.entity.RouteAttemptEntity
+import com.example.data.local.entity.RouteHintEntity
 import com.example.data.local.entity.RouteReviewEntity
 import com.example.data.local.entity.RsvpStatus
 import com.example.data.local.entity.TrackPointEntity
@@ -111,236 +115,342 @@ class CommunityRepository(
         communityDao.observePendingSyncCount()
 
     suspend fun ensureSeedData(nowMillis: Long = System.currentTimeMillis()) {
-        if (communityDao.getCrewCount() > 0) return
-
-        // Seed system riders for reference tracks so local_rider's My Rides stays clean
         val founderId = "crew_founder_raka"
         val memberId = "crew_member_dimas"
-        riderRepository.ensureLocalRiderExists(founderId)
-        riderRepository.ensureLocalRiderExists(memberId)
+        var seededDagoRideId: Long? = null
+        var seededCikoleRideId: Long? = null
+        var seededDagoPoints: List<TrackPointEntity>? = null
 
-        val dagoRidePoints = listOf(
-            TrackPointEntity(rideId = 0L, sequenceIndex = 0, latitude = -6.8842, longitude = 107.6134, isNewRoad = true, recordedAtMillis = nowMillis - 10_000L),
-            TrackPointEntity(rideId = 0L, sequenceIndex = 1, latitude = -6.8720, longitude = 107.6185, isNewRoad = true, recordedAtMillis = nowMillis - 9_000L),
-            TrackPointEntity(rideId = 0L, sequenceIndex = 2, latitude = -6.8580, longitude = 107.6230, isNewRoad = true, recordedAtMillis = nowMillis - 8_000L),
-            TrackPointEntity(rideId = 0L, sequenceIndex = 3, latitude = -6.8440, longitude = 107.6245, isNewRoad = true, recordedAtMillis = nowMillis - 7_000L),
-            TrackPointEntity(rideId = 0L, sequenceIndex = 4, latitude = -6.8260, longitude = 107.6210, isNewRoad = true, recordedAtMillis = nowMillis - 6_000L),
-            TrackPointEntity(rideId = 0L, sequenceIndex = 5, latitude = -6.8124, longitude = 107.6180, isNewRoad = true, recordedAtMillis = nowMillis - 5_000L),
-        )
-        val dagoSeedRideId = rideDao.saveCompletedRide(
-            ride = RideEntity(
-                riderId = founderId,
-                vehicleId = 0L,
-                vehicleName = "ZX-25R",
-                vehicleColorIndex = 0,
-                startedAtMillis = nowMillis - TimeUnit.DAYS.toMillis(5),
-                endedAtMillis = nowMillis - TimeUnit.DAYS.toMillis(5) + TimeUnit.MINUTES.toMillis(42),
-                hasNewRoads = true,
-                backupStatus = BackupStatus.SYNCED,
-            ),
-            points = dagoRidePoints,
-        )
+        if (communityDao.getCrewCount() == 0) {
+            // Seed system riders for reference tracks so local_rider's My Rides stays clean
+            riderRepository.ensureLocalRiderExists(founderId)
+            riderRepository.ensureLocalRiderExists(memberId)
 
-        val cikoleRidePoints = listOf(
-            TrackPointEntity(rideId = 0L, sequenceIndex = 0, latitude = -6.8124, longitude = 107.6180, isNewRoad = true, recordedAtMillis = nowMillis - 10_000L),
-            TrackPointEntity(rideId = 0L, sequenceIndex = 1, latitude = -6.8015, longitude = 107.6320, isNewRoad = true, recordedAtMillis = nowMillis - 9_000L),
-            TrackPointEntity(rideId = 0L, sequenceIndex = 2, latitude = -6.7880, longitude = 107.6480, isNewRoad = true, recordedAtMillis = nowMillis - 8_000L),
-            TrackPointEntity(rideId = 0L, sequenceIndex = 3, latitude = -6.7745, longitude = 107.6602, isNewRoad = true, recordedAtMillis = nowMillis - 7_000L),
-        )
-        val cikoleSeedRideId = rideDao.saveCompletedRide(
-            ride = RideEntity(
-                riderId = founderId,
-                vehicleId = 0L,
-                vehicleName = "CB150X",
-                vehicleColorIndex = 2,
-                startedAtMillis = nowMillis - TimeUnit.DAYS.toMillis(45),
-                endedAtMillis = nowMillis - TimeUnit.DAYS.toMillis(45) + TimeUnit.MINUTES.toMillis(55),
-                hasNewRoads = true,
-                backupStatus = BackupStatus.SYNCED,
-            ),
-            points = cikoleRidePoints,
-        )
+            val dagoRidePoints = listOf(
+                TrackPointEntity(rideId = 0L, sequenceIndex = 0, latitude = -6.8842, longitude = 107.6134, isNewRoad = true, recordedAtMillis = nowMillis - 10_000L),
+                TrackPointEntity(rideId = 0L, sequenceIndex = 1, latitude = -6.8720, longitude = 107.6185, isNewRoad = true, recordedAtMillis = nowMillis - 9_000L),
+                TrackPointEntity(rideId = 0L, sequenceIndex = 2, latitude = -6.8580, longitude = 107.6230, isNewRoad = true, recordedAtMillis = nowMillis - 8_000L),
+                TrackPointEntity(rideId = 0L, sequenceIndex = 3, latitude = -6.8440, longitude = 107.6245, isNewRoad = true, recordedAtMillis = nowMillis - 7_000L),
+                TrackPointEntity(rideId = 0L, sequenceIndex = 4, latitude = -6.8260, longitude = 107.6210, isNewRoad = true, recordedAtMillis = nowMillis - 6_000L),
+                TrackPointEntity(rideId = 0L, sequenceIndex = 5, latitude = -6.8124, longitude = 107.6180, isNewRoad = true, recordedAtMillis = nowMillis - 5_000L),
+            )
+            seededDagoPoints = dagoRidePoints
+            val dagoSeedRideId = rideDao.saveCompletedRide(
+                ride = RideEntity(
+                    riderId = founderId,
+                    vehicleId = 0L,
+                    vehicleName = "ZX-25R",
+                    vehicleColorIndex = 0,
+                    startedAtMillis = nowMillis - TimeUnit.DAYS.toMillis(5),
+                    endedAtMillis = nowMillis - TimeUnit.DAYS.toMillis(5) + TimeUnit.MINUTES.toMillis(42),
+                    hasNewRoads = true,
+                    backupStatus = BackupStatus.SYNCED,
+                ),
+                points = dagoRidePoints,
+            )
+            seededDagoRideId = dagoSeedRideId
 
-        val crew1Id = communityDao.insertCrew(
-            CrewEntity(
-                name = "Dawn Patrol Bandung",
-                description = "Komunitas Sunmori pagi area Dago - Punclut - Lembang.",
-                inviteCode = "DAWN-BDG1",
-                founderRiderId = founderId,
-                createdAtMillis = nowMillis - TimeUnit.DAYS.toMillis(60),
-                syncStatus = CommunitySyncStatus.SYNCED,
-            ),
-        )
-        communityDao.insertCrewMember(
-            CrewMemberEntity(
-                crewId = crew1Id,
-                riderId = founderId,
-                displayName = "Raka Pratama",
-                vehicleName = "Kawasaki ZX-25R",
-                vehicleColorIndex = 0,
-                role = CrewRole.ADMIN,
-                joinedAtMillis = nowMillis - TimeUnit.DAYS.toMillis(60),
-                syncStatus = CommunitySyncStatus.SYNCED,
-            ),
-        )
-        communityDao.insertCrewMember(
-            CrewMemberEntity(
-                crewId = crew1Id,
-                riderId = memberId,
-                displayName = "Dimas Aditya",
-                vehicleName = "Yamaha XSR 155",
-                vehicleColorIndex = 1,
-                role = CrewRole.MEMBER,
-                joinedAtMillis = nowMillis - TimeUnit.DAYS.toMillis(40),
-                syncStatus = CommunitySyncStatus.SYNCED,
-            ),
-        )
-        communityDao.insertFavoriteRoute(
-            CrewFavoriteRouteEntity(
-                crewId = crew1Id,
-                title = "Dago - Punclut - Lembang",
-                sourceRideId = dagoSeedRideId,
-                openMapId = null,
-                distanceMeters = RouteComparator.calculateTotalDistanceMeters(dagoRidePoints),
-                addedByRiderId = founderId,
-                createdAtMillis = nowMillis - TimeUnit.DAYS.toMillis(30),
-            ),
-        )
+            val cikoleRidePoints = listOf(
+                TrackPointEntity(rideId = 0L, sequenceIndex = 0, latitude = -6.8124, longitude = 107.6180, isNewRoad = true, recordedAtMillis = nowMillis - 10_000L),
+                TrackPointEntity(rideId = 0L, sequenceIndex = 1, latitude = -6.8015, longitude = 107.6320, isNewRoad = true, recordedAtMillis = nowMillis - 9_000L),
+                TrackPointEntity(rideId = 0L, sequenceIndex = 2, latitude = -6.7880, longitude = 107.6480, isNewRoad = true, recordedAtMillis = nowMillis - 8_000L),
+                TrackPointEntity(rideId = 0L, sequenceIndex = 3, latitude = -6.7745, longitude = 107.6602, isNewRoad = true, recordedAtMillis = nowMillis - 7_000L),
+            )
+            val cikoleSeedRideId = rideDao.saveCompletedRide(
+                ride = RideEntity(
+                    riderId = founderId,
+                    vehicleId = 0L,
+                    vehicleName = "CB150X",
+                    vehicleColorIndex = 2,
+                    startedAtMillis = nowMillis - TimeUnit.DAYS.toMillis(45),
+                    endedAtMillis = nowMillis - TimeUnit.DAYS.toMillis(45) + TimeUnit.MINUTES.toMillis(55),
+                    hasNewRoads = true,
+                    backupStatus = BackupStatus.SYNCED,
+                ),
+                points = cikoleRidePoints,
+            )
+            seededCikoleRideId = cikoleSeedRideId
 
-        val upcomingDawnCallId = communityDao.insertDawnCall(
-            DawnCallEntity(
-                crewId = crew1Id,
-                creatorRiderId = founderId,
-                title = "Sunmori Punclut Ridge",
-                sourceRideId = dagoSeedRideId,
-                openMapId = null,
-                routeTitle = "Dago - Punclut - Lembang",
-                departureAtMillis = nowMillis + TimeUnit.DAYS.toMillis(2),
-                quota = 6,
-                meetingPointName = "SPBU Dago Atas",
-                meetingLat = -6.8842,
-                meetingLon = 107.6134,
-                recurrenceRule = RecurrenceRule.WEEKLY,
-                syncStatus = CommunitySyncStatus.SYNCED,
-                createdAtMillis = nowMillis - TimeUnit.DAYS.toMillis(1),
-            ),
-        )
-        communityDao.upsertRsvp(
-            DawnCallRsvpEntity(
-                dawnCallId = upcomingDawnCallId,
-                riderId = founderId,
-                riderName = "Raka Pratama",
-                vehicleId = 9001L,
-                vehicleName = "Kawasaki ZX-25R",
-                vehicleColorIndex = 0,
-                status = RsvpStatus.GOING,
-                rsvpAtMillis = nowMillis - TimeUnit.HOURS.toMillis(12),
-                syncStatus = CommunitySyncStatus.SYNCED,
-            ),
-        )
-        communityDao.upsertRsvp(
-            DawnCallRsvpEntity(
-                dawnCallId = upcomingDawnCallId,
-                riderId = memberId,
-                riderName = "Dimas Aditya",
-                vehicleId = 9002L,
-                vehicleName = "Yamaha XSR 155",
-                vehicleColorIndex = 1,
-                status = RsvpStatus.GOING,
-                rsvpAtMillis = nowMillis - TimeUnit.HOURS.toMillis(8),
-                syncStatus = CommunitySyncStatus.SYNCED,
-            ),
-        )
+            val crew1Id = communityDao.insertCrew(
+                CrewEntity(
+                    name = "Dawn Patrol Bandung",
+                    description = "Komunitas Sunmori pagi area Dago - Punclut - Lembang.",
+                    inviteCode = "DAWN-BDG1",
+                    founderRiderId = founderId,
+                    createdAtMillis = nowMillis - TimeUnit.DAYS.toMillis(60),
+                    syncStatus = CommunitySyncStatus.SYNCED,
+                ),
+            )
+            communityDao.insertCrewMember(
+                CrewMemberEntity(
+                    crewId = crew1Id,
+                    riderId = founderId,
+                    displayName = "Raka Pratama",
+                    vehicleName = "Kawasaki ZX-25R",
+                    vehicleColorIndex = 0,
+                    role = CrewRole.ADMIN,
+                    joinedAtMillis = nowMillis - TimeUnit.DAYS.toMillis(60),
+                    syncStatus = CommunitySyncStatus.SYNCED,
+                ),
+            )
+            communityDao.insertCrewMember(
+                CrewMemberEntity(
+                    crewId = crew1Id,
+                    riderId = memberId,
+                    displayName = "Dimas Aditya",
+                    vehicleName = "Yamaha XSR 155",
+                    vehicleColorIndex = 1,
+                    role = CrewRole.MEMBER,
+                    joinedAtMillis = nowMillis - TimeUnit.DAYS.toMillis(40),
+                    syncStatus = CommunitySyncStatus.SYNCED,
+                ),
+            )
+            communityDao.insertFavoriteRoute(
+                CrewFavoriteRouteEntity(
+                    crewId = crew1Id,
+                    title = "Dago - Punclut - Lembang",
+                    sourceRideId = dagoSeedRideId,
+                    openMapId = null,
+                    distanceMeters = RouteComparator.calculateTotalDistanceMeters(dagoRidePoints),
+                    addedByRiderId = founderId,
+                    createdAtMillis = nowMillis - TimeUnit.DAYS.toMillis(30),
+                ),
+            )
 
-        communityDao.insertReview(
-            RouteReviewEntity(
-                dawnCallId = upcomingDawnCallId,
-                sourceRideId = dagoSeedRideId,
-                openMapId = null,
-                routeTitle = "Dago - Punclut - Lembang",
-                reviewerRiderId = founderId,
-                reviewerName = "Raka Pratama",
-                recordedRideId = dagoSeedRideId,
-                matchPercent = 96.0,
-                isVerifiedFinisher = true,
-                rating = 5,
-                comment = "Aspal mulus di jam 05:30, kabut tipis di Punclut.",
-                roadCondition = RoadConditionTag.SCENIC,
-                createdAtMillis = nowMillis - TimeUnit.DAYS.toMillis(4),
-                syncStatus = CommunitySyncStatus.SYNCED,
-            ),
-        )
+            val upcomingDawnCallId = communityDao.insertDawnCall(
+                DawnCallEntity(
+                    crewId = crew1Id,
+                    creatorRiderId = founderId,
+                    title = "Sunmori Punclut Ridge",
+                    sourceRideId = dagoSeedRideId,
+                    openMapId = null,
+                    routeTitle = "Dago - Punclut - Lembang",
+                    departureAtMillis = nowMillis + TimeUnit.DAYS.toMillis(2),
+                    quota = 6,
+                    meetingPointName = "SPBU Dago Atas",
+                    meetingLat = -6.8842,
+                    meetingLon = 107.6134,
+                    recurrenceRule = RecurrenceRule.WEEKLY,
+                    syncStatus = CommunitySyncStatus.SYNCED,
+                    createdAtMillis = nowMillis - TimeUnit.DAYS.toMillis(1),
+                ),
+            )
+            communityDao.upsertRsvp(
+                DawnCallRsvpEntity(
+                    dawnCallId = upcomingDawnCallId,
+                    riderId = founderId,
+                    riderName = "Raka Pratama",
+                    vehicleId = 9001L,
+                    vehicleName = "Kawasaki ZX-25R",
+                    vehicleColorIndex = 0,
+                    status = RsvpStatus.GOING,
+                    rsvpAtMillis = nowMillis - TimeUnit.HOURS.toMillis(12),
+                    syncStatus = CommunitySyncStatus.SYNCED,
+                ),
+            )
+            communityDao.upsertRsvp(
+                DawnCallRsvpEntity(
+                    dawnCallId = upcomingDawnCallId,
+                    riderId = memberId,
+                    riderName = "Dimas Aditya",
+                    vehicleId = 9002L,
+                    vehicleName = "Yamaha XSR 155",
+                    vehicleColorIndex = 1,
+                    status = RsvpStatus.GOING,
+                    rsvpAtMillis = nowMillis - TimeUnit.HOURS.toMillis(8),
+                    syncStatus = CommunitySyncStatus.SYNCED,
+                ),
+            )
 
-        val crew2Id = communityDao.insertCrew(
-            CrewEntity(
-                name = "Lembang Morning Crew",
-                description = "Jelajah jalur pinus Cikole dan Subang pagi hari.",
-                inviteCode = "LMBG-2026",
-                founderRiderId = memberId,
-                createdAtMillis = nowMillis - TimeUnit.DAYS.toMillis(50),
-                syncStatus = CommunitySyncStatus.SYNCED,
-            ),
-        )
-        communityDao.insertCrewMember(
-            CrewMemberEntity(
-                crewId = crew2Id,
-                riderId = memberId,
-                displayName = "Dimas Aditya",
-                vehicleName = "Honda CB150X",
-                vehicleColorIndex = 2,
-                role = CrewRole.ADMIN,
-                joinedAtMillis = nowMillis - TimeUnit.DAYS.toMillis(50),
-                syncStatus = CommunitySyncStatus.SYNCED,
-            ),
-        )
-        communityDao.insertFavoriteRoute(
-            CrewFavoriteRouteEntity(
-                crewId = crew2Id,
-                title = "Lembang - Cikole Pine Ridge",
-                sourceRideId = cikoleSeedRideId,
-                openMapId = null,
-                distanceMeters = RouteComparator.calculateTotalDistanceMeters(cikoleRidePoints),
-                addedByRiderId = memberId,
-                createdAtMillis = nowMillis - TimeUnit.DAYS.toMillis(45),
-            ),
-        )
-        // Archived Dawn Call (> 30 days ago) for testing FREE vs PRO archive access
-        communityDao.insertDawnCall(
-            DawnCallEntity(
-                crewId = crew1Id,
-                creatorRiderId = founderId,
-                title = "Arsip Sunmori Cikole",
-                sourceRideId = cikoleSeedRideId,
-                openMapId = null,
-                routeTitle = "Lembang - Cikole Pine Ridge",
-                departureAtMillis = nowMillis - TimeUnit.DAYS.toMillis(45),
-                quota = 8,
-                meetingPointName = "Alun-Alun Lembang",
-                meetingLat = -6.8124,
-                meetingLon = 107.6180,
-                recurrenceRule = RecurrenceRule.NONE,
-                syncStatus = CommunitySyncStatus.SYNCED,
-                createdAtMillis = nowMillis - TimeUnit.DAYS.toMillis(50),
-            ),
-        )
-        communityDao.insertDawnCall(
-            DawnCallEntity(
-                crewId = crew2Id,
-                creatorRiderId = memberId,
-                title = "Cikole Sunrise Run",
-                sourceRideId = cikoleSeedRideId,
-                openMapId = null,
-                routeTitle = "Lembang - Cikole Pine Ridge",
-                departureAtMillis = nowMillis + TimeUnit.DAYS.toMillis(5),
-                quota = 10,
-                meetingPointName = "Gerbang Orchid Forest",
-                meetingLat = -6.7805,
-                meetingLon = 107.6375,
-                recurrenceRule = RecurrenceRule.BIWEEKLY,
-                syncStatus = CommunitySyncStatus.SYNCED,
-                createdAtMillis = nowMillis - TimeUnit.DAYS.toMillis(1),
-            ),
-        )
+            communityDao.insertReview(
+                RouteReviewEntity(
+                    dawnCallId = upcomingDawnCallId,
+                    sourceRideId = dagoSeedRideId,
+                    openMapId = null,
+                    routeTitle = "Dago - Punclut - Lembang",
+                    reviewerRiderId = founderId,
+                    reviewerName = "Raka Pratama",
+                    recordedRideId = dagoSeedRideId,
+                    matchPercent = 96.0,
+                    isVerifiedFinisher = true,
+                    rating = 5,
+                    comment = "Aspal mulus di jam 05:30, kabut tipis di Punclut.",
+                    roadCondition = RoadConditionTag.SCENIC,
+                    createdAtMillis = nowMillis - TimeUnit.DAYS.toMillis(4),
+                    syncStatus = CommunitySyncStatus.SYNCED,
+                ),
+            )
+
+            val crew2Id = communityDao.insertCrew(
+                CrewEntity(
+                    name = "Lembang Morning Crew",
+                    description = "Jelajah jalur pinus Cikole dan Subang pagi hari.",
+                    inviteCode = "LMBG-2026",
+                    founderRiderId = memberId,
+                    createdAtMillis = nowMillis - TimeUnit.DAYS.toMillis(50),
+                    syncStatus = CommunitySyncStatus.SYNCED,
+                ),
+            )
+            communityDao.insertCrewMember(
+                CrewMemberEntity(
+                    crewId = crew2Id,
+                    riderId = memberId,
+                    displayName = "Dimas Aditya",
+                    vehicleName = "Honda CB150X",
+                    vehicleColorIndex = 2,
+                    role = CrewRole.ADMIN,
+                    joinedAtMillis = nowMillis - TimeUnit.DAYS.toMillis(50),
+                    syncStatus = CommunitySyncStatus.SYNCED,
+                ),
+            )
+            communityDao.insertFavoriteRoute(
+                CrewFavoriteRouteEntity(
+                    crewId = crew2Id,
+                    title = "Lembang - Cikole Pine Ridge",
+                    sourceRideId = cikoleSeedRideId,
+                    openMapId = null,
+                    distanceMeters = RouteComparator.calculateTotalDistanceMeters(cikoleRidePoints),
+                    addedByRiderId = memberId,
+                    createdAtMillis = nowMillis - TimeUnit.DAYS.toMillis(45),
+                ),
+            )
+            // Archived Dawn Call (> 30 days ago) for testing FREE vs PRO archive access
+            communityDao.insertDawnCall(
+                DawnCallEntity(
+                    crewId = crew1Id,
+                    creatorRiderId = founderId,
+                    title = "Arsip Sunmori Cikole",
+                    sourceRideId = cikoleSeedRideId,
+                    openMapId = null,
+                    routeTitle = "Lembang - Cikole Pine Ridge",
+                    departureAtMillis = nowMillis - TimeUnit.DAYS.toMillis(45),
+                    quota = 8,
+                    meetingPointName = "Alun-Alun Lembang",
+                    meetingLat = -6.8124,
+                    meetingLon = 107.6180,
+                    recurrenceRule = RecurrenceRule.NONE,
+                    syncStatus = CommunitySyncStatus.SYNCED,
+                    createdAtMillis = nowMillis - TimeUnit.DAYS.toMillis(50),
+                ),
+            )
+            communityDao.insertDawnCall(
+                DawnCallEntity(
+                    crewId = crew2Id,
+                    creatorRiderId = memberId,
+                    title = "Cikole Sunrise Run",
+                    sourceRideId = cikoleSeedRideId,
+                    openMapId = null,
+                    routeTitle = "Lembang - Cikole Pine Ridge",
+                    departureAtMillis = nowMillis + TimeUnit.DAYS.toMillis(5),
+                    quota = 10,
+                    meetingPointName = "Gerbang Orchid Forest",
+                    meetingLat = -6.7805,
+                    meetingLon = 107.6375,
+                    recurrenceRule = RecurrenceRule.BIWEEKLY,
+                    syncStatus = CommunitySyncStatus.SYNCED,
+                    createdAtMillis = nowMillis - TimeUnit.DAYS.toMillis(1),
+                ),
+            )
+        }
+
+        if (openMapDao.getOpenMapCount() == 0) {
+            val dagoRideId = seededDagoRideId
+                ?: rideDao.getAllRidesSnapshot(founderId).firstOrNull()?.id
+            if (dagoRideId != null) {
+                val points = seededDagoPoints
+                    ?: rideDao.getRideWithPoints(dagoRideId)?.points.orEmpty()
+                val dagoDist = RouteComparator.calculateTotalDistanceMeters(points)
+                val openMapId = openMapDao.publishOpenMap(
+                    openMap = OpenMapEntity(
+                        title = "Dago - Punclut - Lembang",
+                        openerRiderId = founderId,
+                        openerName = "Raka Pratama",
+                        sourceRideId = dagoRideId,
+                        openerPriceAmount = 25_000L,
+                        appTaxAmount = 0L,
+                        createdAtMillis = nowMillis - TimeUnit.DAYS.toMillis(14),
+                    ),
+                    hints = listOf(
+                        RouteHintEntity(
+                            openMapId = 0L,
+                            latitude = -6.8720,
+                            longitude = 107.6185,
+                            hintText = "Belok kiri setelah SPBU Dago arah Punclut",
+                            orderIndex = 0,
+                        ),
+                        RouteHintEntity(
+                            openMapId = 0L,
+                            latitude = -6.8260,
+                            longitude = 107.6210,
+                            hintText = "Kurangi kecepatan, kabut tipis di tanjakan Lembang",
+                            orderIndex = 1,
+                        ),
+                    ),
+                )
+                openMapDao.insertPurchase(
+                    PurchaseEntity(
+                        openMapId = openMapId,
+                        buyerRiderId = RiderDefaults.LOCAL_RIDER_ID,
+                        openerPricePaid = 25_000L,
+                        appTaxPaid = 0L,
+                        totalPaid = 25_000L,
+                        purchasedAtMillis = nowMillis - TimeUnit.DAYS.toMillis(3),
+                    ),
+                )
+                val secondRideFk = seededCikoleRideId ?: dagoRideId
+                val rakaDuration = TimeUnit.MINUTES.toMillis(19)
+                val dimasDuration = TimeUnit.MINUTES.toMillis(21) + TimeUnit.SECONDS.toMillis(15)
+                val localDuration = TimeUnit.MINUTES.toMillis(22) + TimeUnit.SECONDS.toMillis(40)
+                openMapDao.insertRouteAttempt(
+                    RouteAttemptEntity(
+                        openMapId = openMapId,
+                        rideId = dagoRideId,
+                        riderId = founderId,
+                        riderName = "Raka Pratama",
+                        vehicleName = "Yamaha XSR 155",
+                        vehicleColorIndex = 1,
+                        durationMillis = rakaDuration,
+                        distanceMeters = dagoDist,
+                        avgSpeedKmh = RouteComparator.computeAvgSpeedKmh(dagoDist, rakaDuration),
+                        matchPercent = 100.0,
+                        isVerifiedFinisher = true,
+                        recordedAtMillis = nowMillis - TimeUnit.DAYS.toMillis(14),
+                    ),
+                )
+                openMapDao.insertRouteAttempt(
+                    RouteAttemptEntity(
+                        openMapId = openMapId,
+                        rideId = secondRideFk,
+                        riderId = memberId,
+                        riderName = "Dimas Aditya",
+                        vehicleName = "Honda CB150X",
+                        vehicleColorIndex = 2,
+                        durationMillis = dimasDuration,
+                        distanceMeters = dagoDist,
+                        avgSpeedKmh = RouteComparator.computeAvgSpeedKmh(dagoDist, dimasDuration),
+                        matchPercent = 94.0,
+                        isVerifiedFinisher = true,
+                        recordedAtMillis = nowMillis - TimeUnit.DAYS.toMillis(10),
+                    ),
+                )
+                openMapDao.insertRouteAttempt(
+                    RouteAttemptEntity(
+                        openMapId = openMapId,
+                        rideId = secondRideFk,
+                        riderId = RiderDefaults.LOCAL_RIDER_ID,
+                        riderName = RiderDefaults.DEFAULT_RIDER_NAME,
+                        vehicleName = "DawnRide Bike",
+                        vehicleColorIndex = 0,
+                        durationMillis = localDuration,
+                        distanceMeters = dagoDist,
+                        avgSpeedKmh = RouteComparator.computeAvgSpeedKmh(dagoDist, localDuration),
+                        matchPercent = 88.0,
+                        isVerifiedFinisher = true,
+                        recordedAtMillis = nowMillis - TimeUnit.DAYS.toMillis(2),
+                    ),
+                )
+            }
+        }
     }
 
     suspend fun joinCrewByCode(

@@ -54,6 +54,7 @@ data class OpenMapWizardUiState(
 
 class OpenMapWizardViewModel(
     private val container: AppContainer,
+    preselectedRideId: Long? = null,
 ) : ViewModel() {
 
     private data class WizardFormState(
@@ -69,7 +70,7 @@ class OpenMapWizardViewModel(
         val isPublishing: Boolean = false,
     )
 
-    private val formState = MutableStateFlow(WizardFormState())
+    private val formState = MutableStateFlow(WizardFormState(selectedRideId = preselectedRideId))
     private var nextHintLocalId = 1L
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -294,10 +295,11 @@ class OpenMapWizardViewModel(
 
     class Factory(
         private val container: AppContainer,
+        private val preselectedRideId: Long? = null,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return OpenMapWizardViewModel(container) as T
+            return OpenMapWizardViewModel(container, preselectedRideId) as T
         }
     }
 }

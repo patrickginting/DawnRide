@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -51,17 +52,24 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.DawnRideApplication
 import com.example.R
 import com.example.data.local.entity.PlanTier
+import com.example.data.local.entity.RouteAttemptEntity
 import com.example.data.local.entity.RouteHintEntity
+import com.example.ui.components.DawnRideBadge
 import com.example.ui.components.DawnRideCard
 import com.example.ui.components.DawnRideEmptyState
 import com.example.ui.components.DawnRideErrorState
 import com.example.ui.components.DawnRideLoadingSkeleton
 import com.example.ui.components.DawnRideMapView
+import com.example.ui.components.DawnRideSecondaryButton
+import com.example.ui.components.RideShareCardSheet
+import com.example.ui.components.formatShareAvgSpeedKmh
+import com.example.ui.components.formatShareDuration
 import com.example.ui.components.ivoryFocusRing
 import com.example.ui.theme.AccentCrimson
 import com.example.ui.theme.BackgroundObsidian
 import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.BottomSheetTopShape
+import com.example.ui.theme.MapColors
 import com.example.ui.theme.NestedCardShape
 import com.example.ui.theme.PrimaryActionButtonShape
 import com.example.ui.theme.SurfaceGraphite
@@ -178,6 +186,14 @@ fun PurchasedMapScreen(
             val hints = content.openMapWithHints.hints.sortedBy { it.orderIndex }
             val ridesToShow = listOfNotNull(content.routeRide)
 
+            uiState.activeShareCard?.let { shareData ->
+                RideShareCardSheet(
+                    data = shareData,
+                    onDismiss = viewModel::dismissShareCard,
+                    onPublishToOpenMaps = null,
+                )
+            }
+
             BottomSheetScaffold(
                 modifier = modifier.fillMaxSize(),
                 scaffoldState = scaffoldState,
@@ -188,55 +204,128 @@ fun PurchasedMapScreen(
                 sheetShadowElevation = 6.dp,
                 containerColor = BackgroundObsidian,
                 sheetContent = {
-                    Column(
+                    LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 600.dp)
                             .align(Alignment.CenterHorizontally)
+                            .heightIn(max = 460.dp)
                             .padding(horizontal = 20.dp)
                             .padding(bottom = 20.dp)
                             .animateContentSize(),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = openMap.title,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = TextPrimary,
+                                        modifier = Modifier.semantics { heading() },
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.open_maps_opener_label,
+                                            openMap.openerName,
+                                        ),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = TextSecondary,
+                                    )
+                                }
+                                DawnRideSecondaryButton(
+                                    text = stringResource(R.string.purchased_map_share_record),
+                                    borderColor = AccentCrimson,
+                                    onClick = viewModel::openShareCard,
+                                    leadingContent = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Share,
+                                            contentDescription = null,
+                                            modifier = Modifier
+                                                .padding(end = 6.dp)
+                                                .size(16.dp),
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("purchased_map_share_button"),
+                                )
+                            }
+                        }
+
+                        item {
                             Text(
-                                text = openMap.title,
-                                style = MaterialTheme.typography.titleLarge,
+                                text = stringResource(R.string.purchased_map_hints_heading),
+                                style = MaterialTheme.typography.titleSmall,
                                 color = TextPrimary,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.open_maps_opener_label,
-                                    openMap.openerName,
-                                ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary,
                             )
                         }
 
-                        Text(
-                            text = stringResource(R.string.purchased_map_hints_heading),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = TextPrimary,
-                        )
+                        itemsIndexed(
+                            items = hints,
+                            key = { _, hint -> "hint_${hint.id}" },
+                        ) { index, hint ->
+                            HintItemRow(
+                                index = index,
+                                hint = hint,
+                                isSelected = hint.id == uiState.selectedHintId,
+                                onClick = { viewModel.selectHint(hint.id) },
+                            )
+                        }
 
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 280.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            itemsIndexed(
-                                items = hints,
-                                key = { _, hint -> hint.id },
-                            ) { index, hint ->
-                                HintItemRow(
-                                    index = index,
-                                    hint = hint,
-                                    isSelected = hint.id == uiState.selectedHintId,
-                                    onClick = { viewModel.selectHint(hint.id) },
-                                )
+                        item {
+                            Text(
+                                text = stringResource(R.string.purchased_map_leaderboard_heading),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = TextPrimary,
+                                modifier = Modifier
+                                    .padding(top = 6.dp)
+                                    .semantics { heading() }
+                                    .testTag("purchased_map_leaderboard_heading"),
+                            )
+                        }
+
+                        when (val leaderboard = uiState.leaderboardState) {
+                            is LeaderboardState.Loading -> {
+                                item {
+                                    DawnRideLoadingSkeleton(itemCount = 2)
+                                }
+                            }
+
+                            is LeaderboardState.Empty -> {
+                                item {
+                                    DawnRideEmptyState(
+                                        message = stringResource(R.string.purchased_map_leaderboard_empty),
+                                    )
+                                }
+                            }
+
+                            is LeaderboardState.Error -> {
+                                item {
+                                    DawnRideErrorState(
+                                        message = leaderboard.message,
+                                        onRetry = viewModel::retryLoad,
+                                        retryTestTag = "purchased_map_leaderboard_retry_button",
+                                    )
+                                }
+                            }
+
+                            is LeaderboardState.Ready -> {
+                                itemsIndexed(
+                                    items = leaderboard.attempts,
+                                    key = { _, attempt -> "attempt_${attempt.id}" },
+                                ) { index, attempt ->
+                                    LeaderboardAttemptRow(
+                                        rank = index + 1,
+                                        attempt = attempt,
+                                        isCurrentRiderBest = attempt.id == leaderboard.currentRiderBest?.id,
+                                    )
+                                }
                             }
                         }
                     }
@@ -351,6 +440,106 @@ private fun HintItemRow(
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextPrimary,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LeaderboardAttemptRow(
+    rank: Int,
+    attempt: RouteAttemptEntity,
+    isCurrentRiderBest: Boolean,
+) {
+    val vehicleColor = MapColors.Vehicles[
+        attempt.vehicleColorIndex.coerceAtLeast(0) % MapColors.Vehicles.size,
+    ]
+    DawnRideCard(
+        nested = true,
+        borderColor = if (isCurrentRiderBest) AccentCrimson else BorderHairline,
+        borderWidth = if (isCurrentRiderBest) 1.5.dp else 1.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("leaderboard_attempt_${attempt.id}"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "#$rank",
+                    style = MaterialTheme.typography.titleMedium.withTabularFigures(),
+                    color = if (rank == 1) AccentCrimson else TextPrimary,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = attempt.riderName,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextPrimary,
+                        )
+                        if (isCurrentRiderBest) {
+                            DawnRideBadge(
+                                text = stringResource(R.string.leaderboard_your_best),
+                                highlighted = true,
+                                modifier = Modifier.testTag("leaderboard_your_best_badge"),
+                            )
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .background(vehicleColor, CircleShape),
+                        )
+                        Text(
+                            text = attempt.vehicleName,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondary,
+                        )
+                    }
+                }
+            }
+
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = formatShareDuration(attempt.durationMillis),
+                    style = MaterialTheme.typography.titleSmall.withTabularFigures(),
+                    color = TextPrimary,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = formatShareAvgSpeedKmh(attempt.avgSpeedKmh),
+                        style = MaterialTheme.typography.labelSmall.withTabularFigures(),
+                        color = TextSecondary,
+                    )
+                    DawnRideBadge(
+                        text = if (attempt.isVerifiedFinisher) {
+                            stringResource(R.string.leaderboard_verified_chip)
+                        } else {
+                            "${attempt.matchPercent.toInt()}%"
+                        },
+                        highlighted = attempt.isVerifiedFinisher,
+                    )
+                }
             }
         }
     }
