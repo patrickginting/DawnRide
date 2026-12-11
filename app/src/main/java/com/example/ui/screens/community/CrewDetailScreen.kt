@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Add
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -236,7 +239,7 @@ fun CrewDetailScreen(
                         )
                     }
 
-                    items(crewDetails.members, key = { it.id }) { member ->
+                    items(crewDetails.members, key = { "member_${it.id}" }) { member ->
                         val color = MapColors.Vehicles[
                             member.vehicleColorIndex.coerceAtLeast(0) % MapColors.Vehicles.size,
                         ]
@@ -306,7 +309,7 @@ fun CrewDetailScreen(
                                 color = TextPrimary,
                             )
                             DawnRideSecondaryButton(
-                                text = "+ Rute",
+                                text = "Rute",
                                 onClick = { showAddFavoriteDialog = true },
                                 leadingContent = {
                                     Icon(
@@ -326,28 +329,38 @@ fun CrewDetailScreen(
                             DawnRideEmptyState(message = "Belum ada rute favorit di Crew ini.")
                         }
                     } else {
-                        items(crewDetails.favoriteRoutes, key = { it.id }) { route ->
+                        items(crewDetails.favoriteRoutes, key = { "favorite_route_${it.id}" }) { route ->
                             DawnRideCard(nested = true, modifier = Modifier.fillMaxWidth()) {
                                 Row(
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Route,
-                                        contentDescription = null,
-                                        tint = AccentCrimson,
-                                    )
-                                    Column {
-                                        Text(
-                                            text = route.title,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = TextPrimary,
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Route,
+                                            contentDescription = null,
+                                            tint = AccentCrimson,
                                         )
-                                        Text(
-                                            text = RouteComparator.formatDistanceKm(route.distanceMeters),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = TextSecondary,
-                                        )
+                                        Column {
+                                            Text(
+                                                text = route.title,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = TextPrimary,
+                                            )
+                                            Text(
+                                                text = RouteComparator.formatDistanceKm(route.distanceMeters),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = TextSecondary,
+                                            )
+                                        }
+                                    }
+                                    if (route.openMapId != null) {
+                                        DawnRideBadge(text = "Open Map")
                                     }
                                 }
                             }
@@ -367,7 +380,7 @@ fun CrewDetailScreen(
                             DawnRideEmptyState(message = "Belum ada agenda Dawn Call pada Crew ini.")
                         }
                     } else {
-                        items(uiState.dawnCalls, key = { it.dawnCall.id }) { callWithRsvps ->
+                        items(uiState.dawnCalls, key = { "dawn_call_${it.dawnCall.id}" }) { callWithRsvps ->
                             DawnCallSummaryCard(
                                 callWithRsvps = callWithRsvps,
                                 onClick = { onOpenDawnCallDetail(callWithRsvps.dawnCall.id) },
@@ -391,24 +404,82 @@ fun CrewDetailScreen(
     }
 }
 
+private enum class FavoriteRouteSource {
+    PURCHASED_OPEN_MAPS,
+    MY_RIDES,
+}
+
+private data class FavoriteRouteChoice(
+    val chipLabel: String,
+    val suggestedTitle: String,
+    val sourceRideId: Long?,
+    val openMapId: Long?,
+    val testTag: String,
+)
+
 @Composable
-private fun AddFavoriteRouteDialog(
+internal fun AddFavoriteRouteDialog(
     uiState: CrewDetailUiState,
     onDismiss: () -> Unit,
     onConfirm: (String, Long?, Long?) -> Unit,
 ) {
-    var title by remember { mutableStateOf("") }
-    var selectedIdx by remember { mutableIntStateOf(0) }
+    var activeSource by remember(uiState.purchasedOpenMaps.isNotEmpty()) {
+        mutableStateOf(
+            if (uiState.purchasedOpenMaps.isNotEmpty()) {
+                FavoriteRouteSource.PURCHASED_OPEN_MAPS
+            } else {
+                FavoriteRouteSource.MY_RIDES
+            },
+        )
+    }
 
-    val choices = remember(uiState.availableRides, uiState.availableOpenMaps) {
-        val list = mutableListOf<Triple<String, Long?, Long?>>()
-        uiState.availableRides.forEach { ride ->
-            list += Triple("Riwayat: ${ride.ride.vehicleName}", ride.ride.id, null)
+    val purchasedChoices = remember(uiState.purchasedOpenMaps, uiState.purchasedMapIds) {
+        uiState.purchasedOpenMaps.map { map ->
+            val ownership = if (map.openMap.id in uiState.purchasedMapIds) "Dibeli" else "Milik Saya"
+            FavoriteRouteChoice(
+                chipLabel = "${map.openMap.title} ($ownership)",
+                suggestedTitle = map.openMap.title,
+                sourceRideId = map.openMap.sourceRideId,
+                openMapId = map.openMap.id,
+                testTag = "favorite_choice_openmap_${map.openMap.id}",
+            )
         }
-        uiState.availableOpenMaps.forEach { map ->
-            list += Triple("Open Map: ${map.openMap.title}", map.openMap.sourceRideId, map.openMap.id)
+    }
+
+    val rideChoices = remember(uiState.availableRides) {
+        uiState.availableRides.map { ride ->
+            val km = RouteComparator.formatDistanceKm(
+                RouteComparator.calculateTotalDistanceMeters(ride.points),
+            )
+            FavoriteRouteChoice(
+                chipLabel = "${ride.ride.vehicleName} • $km",
+                suggestedTitle = "${ride.ride.vehicleName} ($km)",
+                sourceRideId = ride.ride.id,
+                openMapId = null,
+                testTag = "favorite_choice_ride_${ride.ride.id}",
+            )
         }
-        list
+    }
+
+    val currentChoices = if (activeSource == FavoriteRouteSource.PURCHASED_OPEN_MAPS) {
+        purchasedChoices
+    } else {
+        rideChoices
+    }
+
+    var selectedIdx by remember(activeSource) { mutableIntStateOf(0) }
+    val safeSelectedIdx = selectedIdx.coerceIn(0, (currentChoices.size - 1).coerceAtLeast(0))
+    val chosen = currentChoices.getOrNull(safeSelectedIdx)
+
+    var lastAutoTitle by remember {
+        mutableStateOf(
+            purchasedChoices.firstOrNull()?.suggestedTitle ?: "",
+        )
+    }
+    var title by remember {
+        mutableStateOf(
+            purchasedChoices.firstOrNull()?.suggestedTitle ?: "",
+        )
     }
 
     AlertDialog(
@@ -418,29 +489,107 @@ private fun AddFavoriteRouteDialog(
         textContentColor = TextSecondary,
         title = { Text("Tambah Rute Favorit") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
                     label = { Text("Nama Rute Favorit") },
                     placeholder = { Text("Contoh: Jalur Punclut Pagi") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("favorite_route_title_input"),
                 )
-                choices.take(4).forEachIndexed { idx, (label, _, _) ->
+
+                Text(
+                    text = "Sumber Rute",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextPrimary,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     FilterChip(
-                        selected = selectedIdx == idx,
-                        onClick = { selectedIdx = idx },
-                        label = { Text(label) },
+                        selected = activeSource == FavoriteRouteSource.PURCHASED_OPEN_MAPS,
+                        onClick = {
+                            activeSource = FavoriteRouteSource.PURCHASED_OPEN_MAPS
+                            selectedIdx = 0
+                            val firstSuggested = purchasedChoices.firstOrNull()?.suggestedTitle
+                            if (firstSuggested != null && (title.isBlank() || title == lastAutoTitle)) {
+                                title = firstSuggested
+                                lastAutoTitle = firstSuggested
+                            }
+                        },
+                        label = { Text("Rute Dibeli (${purchasedChoices.size})") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = AccentCrimson,
+                            selectedLabelColor = TextPrimary,
+                        ),
+                        modifier = Modifier.testTag("favorite_source_purchased"),
                     )
+                    FilterChip(
+                        selected = activeSource == FavoriteRouteSource.MY_RIDES,
+                        onClick = {
+                            activeSource = FavoriteRouteSource.MY_RIDES
+                            selectedIdx = 0
+                            val firstSuggested = rideChoices.firstOrNull()?.suggestedTitle
+                            if (firstSuggested != null && (title.isBlank() || title == lastAutoTitle)) {
+                                title = firstSuggested
+                                lastAutoTitle = firstSuggested
+                            }
+                        },
+                        label = { Text("Riwayat Saya (${rideChoices.size})") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = AccentCrimson,
+                            selectedLabelColor = TextPrimary,
+                        ),
+                        modifier = Modifier.testTag("favorite_source_rides"),
+                    )
+                }
+
+                if (currentChoices.isEmpty()) {
+                    Text(
+                        text = if (activeSource == FavoriteRouteSource.PURCHASED_OPEN_MAPS) {
+                            "Belum ada rute Open Map yang dibeli. Beli rute di menu Rides > Open Maps."
+                        } else {
+                            "Belum ada riwayat perjalanan di My Rides."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                } else {
+                    currentChoices.forEachIndexed { idx, choice ->
+                        FilterChip(
+                            selected = safeSelectedIdx == idx,
+                            onClick = {
+                                selectedIdx = idx
+                                if (title.isBlank() || title == lastAutoTitle) {
+                                    title = choice.suggestedTitle
+                                    lastAutoTitle = choice.suggestedTitle
+                                }
+                            },
+                            label = { Text(choice.chipLabel) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AccentCrimson,
+                                selectedLabelColor = TextPrimary,
+                            ),
+                            modifier = Modifier.testTag(choice.testTag),
+                        )
+                    }
                 }
             }
         },
         confirmButton = {
-            val chosen = choices.getOrNull(selectedIdx)
             TextButton(
-                onClick = { onConfirm(title, chosen?.second, chosen?.third) },
+                onClick = { onConfirm(title, chosen?.sourceRideId, chosen?.openMapId) },
                 enabled = title.trim().isNotEmpty(),
+                modifier = Modifier.testTag("favorite_route_save_button"),
             ) {
                 Text("Simpan", color = AccentCrimson)
             }

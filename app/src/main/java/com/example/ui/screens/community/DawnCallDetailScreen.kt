@@ -255,8 +255,9 @@ fun DawnCallDetailScreen(
                                     modifier = Modifier.weight(1f),
                                 )
                                 DawnRideBadge(
-                                    text = "${uiState.goingRsvps.size} / ${call.quota} Peserta",
-                                    highlighted = !uiState.isQuotaFullForUser,
+                                    text = "${uiState.goingRsvps.size} Peserta",
+                                    highlighted = true,
+                                    modifier = Modifier.testTag("dawn_call_participant_count_badge"),
                                 )
                             }
                             Text(
@@ -325,27 +326,14 @@ fun DawnCallDetailScreen(
                                 }
                             }
 
-                            if (uiState.isQuotaFullForUser) {
-                                Text(
-                                    text = "Kuota peserta sudah penuh (${uiState.goingRsvps.size}/${call.quota}).",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ErrorCoral,
-                                    modifier = Modifier.testTag("rsvp_quota_full_text"),
-                                )
-                            }
-
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 val alreadyGoing = uiState.myRsvp?.status == RsvpStatus.GOING
                                 DawnRidePrimaryButton(
-                                    text = when {
-                                        uiState.isQuotaFullForUser -> "Kuota Penuh"
-                                        alreadyGoing -> "Perbarui Motor"
-                                        else -> "Ikut (RSVP GOING)"
-                                    },
-                                    enabled = !uiState.isQuotaFullForUser && uiState.vehicles.isNotEmpty(),
+                                    text = if (alreadyGoing) "Perbarui Motor" else "Ikut (RSVP GOING)",
+                                    enabled = uiState.vehicles.isNotEmpty(),
                                     onClick = {
                                         viewModel.submitRsvp(selectedVehicleId, RsvpStatus.GOING)
                                     },

@@ -70,7 +70,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -315,7 +314,7 @@ fun CommunityScreen(
                 showCreateDawnCallDialog = false
                 onUpgradeToPro()
             },
-            onConfirm = { crewId, title, sourceRideId, openMapId, routeTitle, departureMillis, quota, meetingName, lat, lon, recurrence ->
+            onConfirm = { crewId, title, sourceRideId, openMapId, routeTitle, departureMillis, meetingName, lat, lon, recurrence ->
                 showCreateDawnCallDialog = false
                 viewModel.createDawnCall(
                     crewId = crewId,
@@ -324,7 +323,6 @@ fun CommunityScreen(
                     openMapId = openMapId,
                     routeTitle = routeTitle,
                     departureAtMillis = departureMillis,
-                    quota = quota,
                     meetingPointName = meetingName,
                     meetingLat = lat,
                     meetingLon = lon,
@@ -633,7 +631,6 @@ internal fun DawnCallSummaryCard(
 ) {
     val call = callWithRsvps.dawnCall
     val goingCount = callWithRsvps.rsvps.count { it.status == RsvpStatus.GOING }
-    val isFull = goingCount >= call.quota
 
     DawnRideCard(
         modifier = Modifier
@@ -665,8 +662,9 @@ internal fun DawnCallSummaryCard(
                 )
             }
             DawnRideBadge(
-                text = if (isFull) "Penuh ($goingCount/${call.quota})" else "$goingCount / ${call.quota} Rider",
-                highlighted = !isFull,
+                text = "$goingCount Peserta",
+                highlighted = true,
+                modifier = Modifier.testTag("dawn_call_summary_count_${call.id}"),
             )
         }
 
@@ -912,7 +910,6 @@ private fun CreateDawnCallDialog(
         openMapId: Long?,
         routeTitle: String,
         departureMillis: Long,
-        quota: Int,
         meetingName: String,
         lat: Double,
         lon: Double,
@@ -921,13 +918,50 @@ private fun CreateDawnCallDialog(
 ) {
     var selectedCrewId by remember { mutableStateOf(uiState.joinedCrews.firstOrNull()?.crew?.id ?: 0L) }
     var title by remember { mutableStateOf("") }
-    var quotaText by remember { mutableStateOf("8") }
     var meetingName by remember { mutableStateOf("SPBU Dago Atas") }
     var daysAhead by remember { mutableIntStateOf(2) }
     var recurrence by remember { mutableStateOf(RecurrenceRule.NONE) }
 
-    val routeOptions = remember(uiState.availableRides, uiState.availableOpenMaps, uiState.joinedCrews) {
+    val routeOptions = remember(
+        uiState.purchasedOpenMaps,
+        uiState.purchasedMapIds,
+        uiState.joinedCrews,
+        uiState.availableRides,
+        selectedCrewId,
+    ) {
         val options = mutableListOf<RouteOption>()
+        uiState.purchasedOpenMaps.forEach { map ->
+            val hint = map.hints.firstOrNull()
+            val prefix = if (map.openMap.id in uiState.purchasedMapIds) {
+                "Rute Dibeli"
+            } else {
+                "Open Map Saya"
+            }
+            options += RouteOption(
+                label = "$prefix: ${map.openMap.title}",
+                sourceRideId = map.openMap.sourceRideId,
+                openMapId = map.openMap.id,
+                routeTitle = map.openMap.title,
+                defaultLat = hint?.latitude ?: -6.8842,
+                defaultLon = hint?.longitude ?: 107.6134,
+            )
+        }
+        val crewFavorites = uiState.joinedCrews
+            .firstOrNull { it.crew.id == selectedCrewId }
+            ?.favoriteRoutes
+            ?: uiState.joinedCrews.flatMap { it.favoriteRoutes }
+        crewFavorites.forEach { fav ->
+            if (fav.sourceRideId != null || fav.openMapId != null) {
+                options += RouteOption(
+                    label = "Favorit Crew: ${fav.title}",
+                    sourceRideId = fav.sourceRideId,
+                    openMapId = fav.openMapId,
+                    routeTitle = fav.title,
+                    defaultLat = -6.8842,
+                    defaultLon = 107.6134,
+                )
+            }
+        }
         uiState.availableRides.forEach { ride ->
             val firstPt = ride.points.firstOrNull()
             val km = RouteComparator.formatDistanceKm(
@@ -942,34 +976,12 @@ private fun CreateDawnCallDialog(
                 defaultLon = firstPt?.longitude ?: 107.6134,
             )
         }
-        uiState.availableOpenMaps.forEach { map ->
-            val hint = map.hints.firstOrNull()
-            options += RouteOption(
-                label = "Open Map: ${map.openMap.title}",
-                sourceRideId = map.openMap.sourceRideId,
-                openMapId = map.openMap.id,
-                routeTitle = map.openMap.title,
-                defaultLat = hint?.latitude ?: -6.8842,
-                defaultLon = hint?.longitude ?: 107.6134,
-            )
-        }
-        uiState.joinedCrews.flatMap { it.favoriteRoutes }.forEach { fav ->
-            if (fav.sourceRideId != null || fav.openMapId != null) {
-                options += RouteOption(
-                    label = "Favorit Crew: ${fav.title}",
-                    sourceRideId = fav.sourceRideId,
-                    openMapId = fav.openMapId,
-                    routeTitle = fav.title,
-                    defaultLat = -6.8842,
-                    defaultLon = 107.6134,
-                )
-            }
-        }
         options
     }
 
     var selectedRouteIndex by remember { mutableIntStateOf(0) }
-    val selectedRoute = routeOptions.getOrNull(selectedRouteIndex)
+    val safeRouteIndex = selectedRouteIndex.coerceIn(0, (routeOptions.size - 1).coerceAtLeast(0))
+    val selectedRoute = routeOptions.getOrNull(safeRouteIndex)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1014,15 +1026,15 @@ private fun CreateDawnCallDialog(
                 Text("Pilih Rute Acuan", style = MaterialTheme.typography.labelMedium, color = TextPrimary)
                 if (routeOptions.isEmpty()) {
                     Text(
-                        text = "Belum ada rute pada Riwayat atau Open Maps. Rekam ride atau gabung Crew yang memiliki rute favorit.",
+                        text = "Belum ada rute pada Rute Dibeli, Favorit Crew, atau Riwayat. Rekam ride, beli Open Map, atau gabung Crew yang memiliki rute favorit.",
                         style = MaterialTheme.typography.bodySmall,
                         color = ErrorCoral,
                     )
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        routeOptions.take(5).forEachIndexed { index, option ->
+                        routeOptions.forEachIndexed { index, option ->
                             FilterChip(
-                                selected = selectedRouteIndex == index,
+                                selected = safeRouteIndex == index,
                                 onClick = { selectedRouteIndex = index },
                                 label = { Text(option.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 colors = FilterChipDefaults.filterChipColors(
@@ -1042,25 +1054,19 @@ private fun CreateDawnCallDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = quotaText,
-                        onValueChange = { quotaText = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("Kuota") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Column(modifier = Modifier.weight(1.5f)) {
-                        Text("Jadwal", style = MaterialTheme.typography.labelSmall)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(1 to "Besok", 2 to "+2 Hari", 7 to "+7 Hari").forEach { (d, lbl) ->
-                                FilterChip(
-                                    selected = daysAhead == d,
-                                    onClick = { daysAhead = d },
-                                    label = { Text(lbl) },
-                                )
-                            }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text("Jadwal", style = MaterialTheme.typography.labelMedium, color = TextPrimary)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(1 to "Besok", 2 to "+2 Hari", 7 to "+7 Hari").forEach { (d, lbl) ->
+                            FilterChip(
+                                selected = daysAhead == d,
+                                onClick = { daysAhead = d },
+                                label = { Text(lbl) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = AccentCrimson,
+                                    selectedLabelColor = TextPrimary,
+                                ),
+                            )
                         }
                     }
                 }
@@ -1096,7 +1102,6 @@ private fun CreateDawnCallDialog(
             }
         },
         confirmButton = {
-            val quota = quotaText.toIntOrNull() ?: 0
             TextButton(
                 onClick = {
                     val route = selectedRoute ?: return@TextButton
@@ -1107,14 +1112,13 @@ private fun CreateDawnCallDialog(
                         route.openMapId,
                         route.routeTitle,
                         System.currentTimeMillis() + TimeUnit.DAYS.toMillis(daysAhead.toLong()),
-                        quota,
                         meetingName,
                         route.defaultLat,
                         route.defaultLon,
                         recurrence,
                     )
                 },
-                enabled = title.trim().isNotEmpty() && selectedRoute != null && quota >= 1 && meetingName.trim().isNotEmpty(),
+                enabled = title.trim().isNotEmpty() && selectedRoute != null && meetingName.trim().isNotEmpty(),
             ) {
                 Text("Jadwalkan", color = AccentCrimson)
             }

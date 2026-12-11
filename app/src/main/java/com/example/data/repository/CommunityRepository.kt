@@ -62,7 +62,6 @@ sealed interface CreateDawnCallResult {
 
 sealed interface RsvpResult {
     data object Success : RsvpResult
-    data class QuotaFull(val maxQuota: Int) : RsvpResult
     data object VehicleRequired : RsvpResult
     data object DawnCallNotFound : RsvpResult
 }
@@ -615,7 +614,7 @@ class CommunityRepository(
         openMapId: Long?,
         routeTitle: String,
         departureAtMillis: Long,
-        quota: Int,
+        quota: Int = 0,
         meetingPointName: String,
         meetingLat: Double,
         meetingLon: Double,
@@ -630,9 +629,6 @@ class CommunityRepository(
         }
         if (trimmedMeeting.isEmpty()) {
             return CreateDawnCallResult.InvalidInput("Nama titik kumpul wajib diisi.")
-        }
-        if (quota < 1) {
-            return CreateDawnCallResult.InvalidInput("Kuota peserta minimal 1.")
         }
         if (sourceRideId == null && openMapId == null) {
             return CreateDawnCallResult.InvalidInput("Pilih rute acuan dari Riwayat atau Open Maps.")
@@ -686,12 +682,6 @@ class CommunityRepository(
                 ?: vehicles.firstOrNull { it.isActive }
                 ?: vehicles.firstOrNull()
                 ?: return RsvpResult.VehicleRequired
-
-            val alreadyGoing = existingRsvp?.status == RsvpStatus.GOING
-            val currentGoingCount = communityDao.countGoingRsvps(dawnCallId)
-            if (!alreadyGoing && currentGoingCount >= dawnCall.quota) {
-                return RsvpResult.QuotaFull(dawnCall.quota)
-            }
 
             communityDao.upsertRsvp(
                 DawnCallRsvpEntity(

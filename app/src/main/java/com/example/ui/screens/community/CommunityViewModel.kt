@@ -47,7 +47,8 @@ data class CommunityUiState(
     val reviews: List<RouteReviewEntity> = emptyList(),
     val vehicles: List<VehicleEntity> = emptyList(),
     val availableRides: List<RideWithPoints> = emptyList(),
-    val availableOpenMaps: List<OpenMapWithHints> = emptyList(),
+    val purchasedOpenMaps: List<OpenMapWithHints> = emptyList(),
+    val purchasedMapIds: Set<Long> = emptySet(),
     val pendingSyncCount: Int = 0,
     val feedback: CommunityFeedback? = null,
 )
@@ -58,10 +59,6 @@ private data class CommunityBaseData(
     val allCrews: List<CrewWithDetails>,
     val joinedDawnCalls: List<DawnCallWithRsvps>,
     val reviews: List<RouteReviewEntity>,
-    val vehicles: List<VehicleEntity>,
-    val rides: List<RideWithPoints>,
-    val openMaps: List<OpenMapWithHints>,
-    val pendingSyncCount: Int,
 )
 
 class CommunityViewModel(
@@ -89,10 +86,6 @@ class CommunityViewModel(
             allCrews = allCrews,
             joinedDawnCalls = joinedDawnCalls,
             reviews = reviews,
-            vehicles = emptyList(),
-            rides = emptyList(),
-            openMaps = emptyList(),
-            pendingSyncCount = 0,
         )
     }
 
@@ -100,9 +93,10 @@ class CommunityViewModel(
         container.vehicleRepository.observeVehicles(),
         container.rideRepository.observeRidesWithPoints(PlanTier.PRO),
         container.openMapRepository.observeAllOpenMaps(),
+        container.openMapRepository.observePurchasedMapIds(),
         container.communityRepository.observePendingSyncCount(),
-    ) { vehicles, rides, openMaps, pendingCount ->
-        QuadData(vehicles, rides, openMaps, pendingCount)
+    ) { vehicles, rides, openMaps, purchasedIds, pendingCount ->
+        ExtraCommunityData(vehicles, rides, openMaps, purchasedIds, pendingCount)
     }
 
     val uiState: StateFlow<CommunityUiState> = combine(
@@ -122,6 +116,9 @@ class CommunityViewModel(
             )
         }
         val hiddenCount = (base.joinedDawnCalls.size - visibleCalls.size).coerceAtLeast(0)
+        val purchasedMaps = extra.openMaps
+            .filter { it.openMap.id in extra.purchasedIds || it.openMap.openerRiderId == base.rider.id }
+            .sortedByDescending { it.openMap.id in extra.purchasedIds }
 
         CommunityUiState(
             rider = base.rider,
@@ -133,7 +130,8 @@ class CommunityViewModel(
             reviews = base.reviews,
             vehicles = extra.vehicles,
             availableRides = extra.rides,
-            availableOpenMaps = extra.openMaps,
+            purchasedOpenMaps = purchasedMaps,
+            purchasedMapIds = extra.purchasedIds,
             pendingSyncCount = extra.pendingCount,
             feedback = feedback,
         )
@@ -205,7 +203,6 @@ class CommunityViewModel(
         openMapId: Long?,
         routeTitle: String,
         departureAtMillis: Long,
-        quota: Int,
         meetingPointName: String,
         meetingLat: Double,
         meetingLon: Double,
@@ -221,7 +218,7 @@ class CommunityViewModel(
                     openMapId = openMapId,
                     routeTitle = routeTitle,
                     departureAtMillis = departureAtMillis,
-                    quota = quota,
+                    quota = 0,
                     meetingPointName = meetingPointName,
                     meetingLat = meetingLat,
                     meetingLon = meetingLon,
@@ -253,10 +250,11 @@ class CommunityViewModel(
         }
     }
 
-    private data class QuadData(
+    private data class ExtraCommunityData(
         val vehicles: List<VehicleEntity>,
         val rides: List<RideWithPoints>,
         val openMaps: List<OpenMapWithHints>,
+        val purchasedIds: Set<Long>,
         val pendingCount: Int,
     )
 

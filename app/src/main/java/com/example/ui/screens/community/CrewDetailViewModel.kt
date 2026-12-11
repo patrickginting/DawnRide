@@ -28,7 +28,8 @@ data class CrewDetailUiState(
     val crewDetails: CrewWithDetails? = null,
     val dawnCalls: List<DawnCallWithRsvps> = emptyList(),
     val availableRides: List<RideWithPoints> = emptyList(),
-    val availableOpenMaps: List<OpenMapWithHints> = emptyList(),
+    val purchasedOpenMaps: List<OpenMapWithHints> = emptyList(),
+    val purchasedMapIds: Set<Long> = emptySet(),
     val isCurrentUserAdmin: Boolean = false,
     val feedback: CommunityFeedback? = null,
 )
@@ -40,14 +41,21 @@ class CrewDetailViewModel(
 
     private val feedbackState = MutableStateFlow<CommunityFeedback?>(null)
 
+    private val openMapsFlow = combine(
+        container.openMapRepository.observeAllOpenMaps(),
+        container.openMapRepository.observePurchasedMapIds(),
+    ) { openMaps, purchasedIds ->
+        openMaps to purchasedIds
+    }
+
     private val baseFlow = combine(
         container.riderRepository.observeRider(),
         container.communityRepository.observeCrew(crewId),
         container.communityRepository.observeDawnCallsForCrew(crewId),
         container.rideRepository.observeRidesWithPoints(PlanTier.PRO),
-        container.openMapRepository.observeAllOpenMaps(),
-    ) { rider, crewDetails, calls, rides, openMaps ->
-        BaseCrewData(rider, crewDetails, calls, rides, openMaps)
+        openMapsFlow,
+    ) { rider, crewDetails, calls, rides, mapsPair ->
+        BaseCrewData(rider, crewDetails, calls, rides, mapsPair.first, mapsPair.second)
     }
 
     val uiState: StateFlow<CrewDetailUiState> = combine(
@@ -62,13 +70,17 @@ class CrewDetailViewModel(
         val visibleCalls = base.calls.filter {
             PlanEntitlementResolver.isDawnCallArchiveVisible(entitlement, it.dawnCall.departureAtMillis, now)
         }
+        val purchasedMaps = base.openMaps
+            .filter { it.openMap.id in base.purchasedIds || it.openMap.openerRiderId == base.rider.id }
+            .sortedByDescending { it.openMap.id in base.purchasedIds }
         CrewDetailUiState(
             rider = base.rider,
             entitlement = entitlement,
             crewDetails = base.crewDetails,
             dawnCalls = visibleCalls,
             availableRides = base.rides,
-            availableOpenMaps = base.openMaps,
+            purchasedOpenMaps = purchasedMaps,
+            purchasedMapIds = base.purchasedIds,
             isCurrentUserAdmin = isAdmin,
             feedback = feedback,
         )
@@ -138,6 +150,7 @@ class CrewDetailViewModel(
         val calls: List<DawnCallWithRsvps>,
         val rides: List<RideWithPoints>,
         val openMaps: List<OpenMapWithHints>,
+        val purchasedIds: Set<Long>,
     )
 
     class Factory(

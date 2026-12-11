@@ -37,7 +37,6 @@ data class DawnCallDetailUiState(
     val dawnCallWithRsvps: DawnCallWithRsvps? = null,
     val goingRsvps: List<DawnCallRsvpEntity> = emptyList(),
     val myRsvp: DawnCallRsvpEntity? = null,
-    val isQuotaFullForUser: Boolean = false,
     val vehicleBreakdown: List<VehicleBreakdownItem> = emptyList(),
     val vehicles: List<VehicleEntity> = emptyList(),
     val myRides: List<RideWithPoints> = emptyList(),
@@ -85,9 +84,6 @@ class DawnCallDetailViewModel(
         val rsvps = db.callWithRsvps?.rsvps.orEmpty()
         val going = rsvps.filter { it.status == RsvpStatus.GOING }
         val myRsvp = rsvps.firstOrNull { it.riderId == db.rider.id }
-        val quota = db.callWithRsvps?.dawnCall?.quota ?: 0
-        val alreadyGoing = myRsvp?.status == RsvpStatus.GOING
-        val isQuotaFull = !alreadyGoing && quota > 0 && going.size >= quota
 
         val breakdown = going
             .groupBy { it.vehicleName }
@@ -100,7 +96,6 @@ class DawnCallDetailViewModel(
             dawnCallWithRsvps = db.callWithRsvps,
             goingRsvps = going,
             myRsvp = myRsvp,
-            isQuotaFullForUser = isQuotaFull,
             vehicleBreakdown = breakdown,
             vehicles = db.vehicles,
             myRides = db.rides,
@@ -130,12 +125,6 @@ class DawnCallDetailViewModel(
                         } else {
                             "RSVP dibatalkan."
                         },
-                    )
-                }
-                is RsvpResult.QuotaFull -> {
-                    feedbackState.value = CommunityFeedback(
-                        message = "Kuota peserta penuh (${result.maxQuota} rider).",
-                        isError = true,
                     )
                 }
                 RsvpResult.VehicleRequired -> {

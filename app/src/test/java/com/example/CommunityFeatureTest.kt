@@ -6,24 +6,36 @@ import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.rememberNavController
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.DawnRideDatabase
+import com.example.data.local.entity.DawnCallEntity
+import com.example.data.local.entity.DawnCallRsvpEntity
+import com.example.data.local.entity.DawnCallWithRsvps
+import com.example.data.local.entity.OpenMapEntity
+import com.example.data.local.entity.OpenMapWithHints
 import com.example.data.local.entity.PlanTier
 import com.example.data.local.entity.RecurrenceRule
+import com.example.data.local.entity.RideEntity
+import com.example.data.local.entity.RideWithPoints
 import com.example.data.local.entity.RiderEntity
 import com.example.data.local.entity.RoadConditionTag
+import com.example.data.local.entity.RouteHintEntity
 import com.example.data.local.entity.RsvpStatus
 import com.example.data.local.entity.TrackPointEntity
 import com.example.data.repository.CommunityRepository
 import com.example.data.repository.CreateCrewResult
 import com.example.data.repository.CreateDawnCallResult
 import com.example.data.repository.JoinCrewResult
+import com.example.data.repository.OpenMapRepository
 import com.example.data.repository.RideRepository
+import com.example.data.repository.RiderDefaults
 import com.example.data.repository.RiderRepository
 import com.example.data.repository.RsvpResult
 import com.example.data.repository.SubmitReviewResult
@@ -31,6 +43,9 @@ import com.example.data.repository.VehicleRepository
 import com.example.domain.PlanEntitlementResolver
 import com.example.domain.RouteComparator
 import com.example.ui.navigation.AppNavigationShell
+import com.example.ui.screens.community.AddFavoriteRouteDialog
+import com.example.ui.screens.community.CrewDetailUiState
+import com.example.ui.screens.community.DawnCallSummaryCard
 import com.example.ui.theme.DawnRideTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -172,7 +187,7 @@ class CommunityFeatureTest {
     }
 
     @Test
-    fun rsvpGoingValidatesMaxQuotaAndAllowsUpdateOrAfterCancel() = runTest {
+    fun rsvpGoingAllowsUnlimitedParticipantsAndUpdatesOrCancels() = runTest {
         val now = 1_800_000_000_000L
 
         // Prepare 3 riders each with a vehicle; rider_1 has PRO to create Crew
@@ -190,7 +205,7 @@ class CommunityFeatureTest {
         val v3 = database.vehicleDao().getVehicles("rider_3").first().id
 
         // Create crew & reference ride
-        val createdCrew = communityRepository.createCrew("Quota Test Crew", "Test", riderId = "rider_1", nowMillis = now)
+        val createdCrew = communityRepository.createCrew("Unlimited Test Crew", "Test", riderId = "rider_1", nowMillis = now)
         val crewId = (createdCrew as CreateCrewResult.Success).crewId
         val refRideId = rideRepository.saveCompletedRide(
             vehicleId = v1,
@@ -208,12 +223,11 @@ class CommunityFeatureTest {
 
         val createdCall = communityRepository.createDawnCall(
             crewId = crewId,
-            title = "Sunmori Terbatas",
+            title = "Sunmori Tanpa Batas",
             sourceRideId = refRideId,
             openMapId = null,
             routeTitle = "Dago Loop",
             departureAtMillis = now + 86_400_000L,
-            quota = 2,
             meetingPointName = "SPBU Dago",
             meetingLat = -6.88,
             meetingLon = 107.61,
@@ -225,17 +239,188 @@ class CommunityFeatureTest {
 
         assertEquals(RsvpResult.Success, communityRepository.submitRsvp(dawnCallId, v1, RsvpStatus.GOING, "rider_1", now))
         assertEquals(RsvpResult.Success, communityRepository.submitRsvp(dawnCallId, v2, RsvpStatus.GOING, "rider_2", now))
+        assertEquals(RsvpResult.Success, communityRepository.submitRsvp(dawnCallId, v3, RsvpStatus.GOING, "rider_3", now))
 
-        // 3rd rider blocked by quota = 2
-        val quotaResult = communityRepository.submitRsvp(dawnCallId, v3, RsvpStatus.GOING, "rider_3", now)
-        assertEquals(RsvpResult.QuotaFull(2), quotaResult)
+        val afterThree = communityRepository.observeDawnCall(dawnCallId).first()!!
+        assertEquals(3, afterThree.rsvps.count { it.status == RsvpStatus.GOING })
 
         // Existing GOING rider updating RSVP still succeeds
         assertEquals(RsvpResult.Success, communityRepository.submitRsvp(dawnCallId, v1, RsvpStatus.GOING, "rider_1", now))
 
-        // Rider 2 cancels -> frees 1 slot for Rider 3
+        // Rider 2 cancels -> count becomes 2
         assertEquals(RsvpResult.Success, communityRepository.submitRsvp(dawnCallId, v2, RsvpStatus.CANCELLED, "rider_2", now))
-        assertEquals(RsvpResult.Success, communityRepository.submitRsvp(dawnCallId, v3, RsvpStatus.GOING, "rider_3", now))
+        val afterCancel = communityRepository.observeDawnCall(dawnCallId).first()!!
+        assertEquals(2, afterCancel.rsvps.count { it.status == RsvpStatus.GOING })
+    }
+
+    @Test
+    fun addFavoriteRouteSupportsPurchasedOpenMapAndResolvesDistance() = runTest {
+        val now = 1_800_000_000_000L
+        val openMapRepository = OpenMapRepository(database.openMapDao(), riderRepository, database.rideDao())
+        riderRepository.ensureLocalRiderExists("seller_1")
+        riderRepository.ensureLocalRiderExists(RiderDefaults.LOCAL_RIDER_ID)
+        riderRepository.activateProSubscription(
+            startsAtMillis = now - 10_000L,
+            expiresAtMillis = now + 100_000L,
+            riderId = RiderDefaults.LOCAL_RIDER_ID,
+        )
+        val createdCrew = communityRepository.createCrew("Bandung Explorer", "Rute dibeli", riderId = RiderDefaults.LOCAL_RIDER_ID, nowMillis = now)
+        val crewId = (createdCrew as CreateCrewResult.Success).crewId
+
+        val sellerRideId = rideRepository.saveCompletedRide(
+            vehicleId = 1L,
+            vehicleName = "ZX-25R",
+            vehicleColorIndex = 0,
+            startedAtMillis = now - 600_000L,
+            endedAtMillis = now,
+            points = listOf(
+                TrackPointEntity(rideId = 0L, sequenceIndex = 0, latitude = -6.8842, longitude = 107.6134, isNewRoad = true, recordedAtMillis = now - 600_000L),
+                TrackPointEntity(rideId = 0L, sequenceIndex = 1, latitude = -6.8580, longitude = 107.6230, isNewRoad = true, recordedAtMillis = now - 300_000L),
+                TrackPointEntity(rideId = 0L, sequenceIndex = 2, latitude = -6.8124, longitude = 107.6180, isNewRoad = true, recordedAtMillis = now),
+            ),
+            plan = PlanTier.PRO,
+            riderId = "seller_1",
+        )
+        val openMapId = openMapRepository.publishOpenMap(
+            title = "Punclut Ridge Express",
+            openerName = "Raka",
+            sourceRideId = sellerRideId,
+            openerPriceAmount = 25_000L,
+            appTaxAmount = 0L,
+            hints = emptyList(),
+            openerRiderId = "seller_1",
+        )
+        openMapRepository.recordPurchase(
+            openMapId = openMapId,
+            openerPricePaid = 25_000L,
+            appTaxPaid = 0L,
+            buyerRiderId = RiderDefaults.LOCAL_RIDER_ID,
+        )
+
+        val added = communityRepository.addFavoriteRoute(
+            crewId = crewId,
+            title = "Dago Beli",
+            sourceRideId = null,
+            openMapId = openMapId,
+            riderId = RiderDefaults.LOCAL_RIDER_ID,
+            nowMillis = now,
+        )
+        assertTrue(added)
+
+        val crew = communityRepository.observeCrew(crewId).first()!!
+        assertEquals(1, crew.favoriteRoutes.size)
+        val fav = crew.favoriteRoutes.first()
+        assertEquals(openMapId, fav.openMapId)
+        assertEquals(sellerRideId, fav.sourceRideId)
+        assertTrue(fav.distanceMeters > 0.0)
+    }
+
+    @Test
+    fun dawnCallSummaryCardShowsParticipantCountWithoutQuotaLimit() {
+        val now = 1_800_000_000_000L
+        val callWithRsvps = DawnCallWithRsvps(
+            dawnCall = DawnCallEntity(
+                id = 7L,
+                crewId = 1L,
+                creatorRiderId = "r1",
+                title = "Sunmori Subang",
+                sourceRideId = 1L,
+                openMapId = null,
+                routeTitle = "Dago - Subang",
+                departureAtMillis = now + 86_400_000L,
+                quota = 8,
+                meetingPointName = "SPBU Dago",
+                meetingLat = -6.88,
+                meetingLon = 107.61,
+                recurrenceRule = RecurrenceRule.NONE,
+                createdAtMillis = now,
+            ),
+            rsvps = listOf(
+                DawnCallRsvpEntity(1L, 7L, "r1", "Raka", 1L, "ZX-25R", 0, RsvpStatus.GOING, now),
+                DawnCallRsvpEntity(2L, 7L, "r2", "Dimas", 2L, "XSR 155", 1, RsvpStatus.GOING, now),
+            ),
+        )
+
+        composeRule.setContent {
+            DawnRideTheme {
+                DawnCallSummaryCard(
+                    callWithRsvps = callWithRsvps,
+                    onClick = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("2 Peserta").assertIsDisplayed()
+        composeRule.onNodeWithText("2 / 8 Peserta").assertDoesNotExist()
+        composeRule.onNodeWithText("2 / 8 Rider").assertDoesNotExist()
+        composeRule.onNodeWithText("Penuh (2/8)").assertDoesNotExist()
+    }
+
+    @Test
+    fun addFavoriteRouteDialogShowsPurchasedOpenMapsEvenWithManyRides() {
+        val now = 1_800_000_000_000L
+        val rides = (1L..5L).map { idx ->
+            RideWithPoints(
+                ride = RideEntity(
+                    id = idx,
+                    riderId = RiderDefaults.LOCAL_RIDER_ID,
+                    vehicleId = 1L,
+                    vehicleName = "Motor $idx",
+                    vehicleColorIndex = 0,
+                    startedAtMillis = now - 10_000L,
+                    endedAtMillis = now,
+                    hasNewRoads = false,
+                ),
+                points = listOf(
+                    TrackPointEntity(rideId = idx, sequenceIndex = 0, latitude = -6.88, longitude = 107.61, isNewRoad = false, recordedAtMillis = now - 10_000L),
+                    TrackPointEntity(rideId = idx, sequenceIndex = 1, latitude = -6.87, longitude = 107.62, isNewRoad = false, recordedAtMillis = now),
+                ),
+            )
+        }
+        val purchasedMap = OpenMapWithHints(
+            openMap = OpenMapEntity(
+                id = 55L,
+                title = "Dago - Punclut - Lembang",
+                openerRiderId = "crew_founder_raka",
+                openerName = "Raka Pratama",
+                sourceRideId = 99L,
+                openerPriceAmount = 25_000L,
+                appTaxAmount = 0L,
+                createdAtMillis = now,
+            ),
+            hints = listOf(
+                RouteHintEntity(1L, 55L, -6.87, 107.61, "Tikungan tajam", 0),
+            ),
+        )
+        var confirmedTitle: String? = null
+        var confirmedRideId: Long? = null
+        var confirmedOpenMapId: Long? = null
+
+        composeRule.setContent {
+            DawnRideTheme {
+                AddFavoriteRouteDialog(
+                    uiState = CrewDetailUiState(
+                        availableRides = rides,
+                        purchasedOpenMaps = listOf(purchasedMap),
+                        purchasedMapIds = setOf(55L),
+                    ),
+                    onDismiss = {},
+                    onConfirm = { t, rId, oId ->
+                        confirmedTitle = t
+                        confirmedRideId = rId
+                        confirmedOpenMapId = oId
+                    },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("favorite_source_purchased").assertIsDisplayed()
+        composeRule.onNodeWithTag("favorite_choice_openmap_55").assertIsDisplayed()
+        composeRule.onNodeWithTag("favorite_route_save_button").performClick()
+
+        assertEquals("Dago - Punclut - Lembang", confirmedTitle)
+        assertEquals(99L, confirmedRideId)
+        assertEquals(55L, confirmedOpenMapId)
     }
 
     @Test
